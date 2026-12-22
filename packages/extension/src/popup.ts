@@ -470,6 +470,18 @@ async function remember(doc: IRDocument): Promise<void> {
   }
 }
 
+/** Borra la captura de este navegador. Lo ya copiado o guardado en un archivo es del usuario. */
+async function forget(): Promise<void> {
+  await chrome.storage.local.remove(['lastDoc', 'pendingCopy']);
+  await chrome.runtime.sendMessage({ type: 'h2f:forget' }).catch(() => undefined);
+  current = null;
+  serialized = '';
+  clearNotice(els.notice);
+  els.result.classList.remove('visible');
+  document.body.dataset.state = 'idle';
+  status('Capture deleted from this browser.');
+}
+
 async function activeTab(): Promise<chrome.tabs.Tab> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) throw new CodedError('E101');
@@ -640,6 +652,7 @@ els.capturePick.addEventListener('click', () => capture('pick'));
 els.copy.addEventListener('click', () => void deliver());
 els.introDismiss.addEventListener('click', () => void dismissIntro());
 els.download.addEventListener('click', downloadJson);
+$('forget').addEventListener('click', () => void forget());
 els.mobile.addEventListener('change', () => setMobileImport(els.mobile.checked));
 for (const input of [
   els.autoscroll,

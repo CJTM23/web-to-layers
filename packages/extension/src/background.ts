@@ -6,6 +6,7 @@
  * medio— y coordinar la captura entre los marcos de la pestana.
  */
 
+import { imageType } from './image-type';
 import { CodedError, toFailure, warn, type Failure, type IRDocument } from '@h2f/ir';
 import { composeViewports, type ViewportCapture } from './compose';
 import { Emulator, type Theme } from './emulation';
@@ -66,6 +67,7 @@ type Message =
   | FailedMessage
   | FrameCaptureMessage
   | LastDocMessage
+  | { type: 'h2f:forget' }
   | PickDoneMessage;
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -105,7 +107,8 @@ async function fetchAsset(message: FetchAssetMessage) {
     if (blob.size > message.maxBytes) {
       return { ok: false, error: `asset of ${Math.round(blob.size / 1024)} KB exceeds the limit` };
     }
-    const mime = blob.type || 'application/octet-stream';
+    const mime = imageType(blob.type, new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
+    if (!mime) return { ok: false, error: 'not an image' };
     if (mime.includes('svg')) {
       return { ok: true, mime, svg: await blob.text() };
     }
@@ -140,6 +143,20 @@ async function ensureScript(tabId: number) {
 /** Lo que van mandando los marcos hijos mientras dura una captura. */
 const framesInFlight = new Map<string, FrameCapture[]>();
 
+/** Un content script solo entrega lo suyo; mandar es cosa del popup. */
+const POPUP_ONLY = new Set(['h2f:ensure-script', 'h2f:capture-tab', 'h2f:last-doc', 'h2f:forget']);
+
+/**
+ * Un content script comparte proceso con la pagina. Si alguien toma ese
+ * proceso, puede hablar por el: que no le sirva para capturar otra pestana.
+ */
+function isOwnPage(sender: chrome.runtime.MessageSender): boolean {
+  return Boolean(sender.url?.startsWith(chrome.runtime.getURL('')));
+}
+
+// Por la misma razon, la ultima captura no se puede leer desde una pagina.
+void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => undefined);
+
 const FRAME_GRACE_MS = 2500;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -155,7 +172,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * va a llegar nunca.
  */
 async function captureTab(message: CaptureTabMessage) {
-  const captureId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const captureId = `${message.tabId}-${crypto.randomUUID()}`;
   framesInFlight.set(captureId, []);
   try {
     const response = (await chrome.tabs.sendMessage(message.tabId, {
@@ -425,6 +442,11 @@ function reply(work: Promise<unknown>, sendResponse: (value: unknown) => void): 
 }
 
 chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
+  if (POPUP_ONLY.has(message?.type) && !isOwnPage(_sender)) return undefined;
+  if (message?.type === 'h2f:forget') {
+    lastCapture = null;
+    return undefined;
+  }
   if (message?.type === 'h2f:fetch-asset') {
     return reply(fetchAsset(message), sendResponse);
   }

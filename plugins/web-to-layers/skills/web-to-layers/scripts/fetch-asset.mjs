@@ -53,7 +53,8 @@ export async function allowedPrivateHosts(target) {
   const host = hostOf(target);
   try {
     const found = await promisify(dnsLookup)(host, { all: true });
-    if (!found.some(({ address }) => isPrivateAddress(address))) return none;
+    // A name that also answers with a public address is somebody else's: no pass.
+    if (!found.length || !found.every(({ address }) => isPrivateAddress(address))) return none;
     return { host, loopback: found.every(({ address }) => isLoopback(address)) };
   } catch {
     return none;

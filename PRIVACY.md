@@ -20,15 +20,21 @@ user account.
 |---|---|
 | The content of the page you capture, and of the frames inside it | This is the whole point: Web to Layers reads the rendered DOM and computed styles of the page and converts them into a design description. Pages often render part of themselves inside an `<iframe>`, so the capture code runs in those frames too. It only reads a page when you click **Capture page** / **Pick element**, or press the keyboard shortcut. |
 | Images referenced by that page | To place them in the design, the images have to be downloaded and embedded in the capture. They are fetched from wherever the page already loads them from. |
-| Local browser storage | Your last capture and your capture preferences are kept in `chrome.storage.local` so the popup can still show them after you close it. This never leaves your browser. You can clear it by removing the extension. |
+| Local browser storage | Your last capture and your capture preferences are kept in `chrome.storage.local` so the popup can still show them after you close it. This never leaves your browser. You can delete the capture with **Delete this capture** in the popup, and everything by removing the extension. |
 | Downloads | Only when you press **Save as a file**, to write the `.h2f.json` capture file where you choose. |
 
 ## Passwords and card details
 
-A capture never includes what is typed in password fields. One-time codes, card
-numbers, security codes and expiry dates are also replaced with dots when the
-page marks those fields with the standard `autocomplete` values. A field the
-page does not mark cannot be recognised, so check a capture before you share it.
+What is typed in password fields is replaced with dots. So are one-time codes,
+card numbers, security codes and expiry dates when the page identifies those
+fields by their type, `autocomplete` value, name or label, and text that the
+page itself shows as dots. A field with no such sign cannot be recognised, for
+example a password that you chose to show in a field without a name.
+
+Sign-in codes, tokens and signatures that can be recognised in web addresses are
+removed from the capture, and the address of the page is kept without its query.
+A capture can include text that is on the page but not visible. Check a capture
+before you share it.
 
 ## How your data is used
 
@@ -121,16 +127,22 @@ cuentas de usuario.
 |---|---|
 | El contenido de la página que capturas, y el de los marcos que contiene | Es justo lo que hace: Web to Layers lee el DOM renderizado y los estilos calculados de la página y los convierte en una descripción de diseño. Muchas páginas dibujan parte de sí mismas dentro de un `<iframe>`, así que el código de captura se ejecuta también en esos marcos. Solo lee una página cuando pulsas **Capture page** / **Pick element** o usas el atajo de teclado. |
 | Las imágenes que esa página usa | Para colocarlas en el diseño hay que descargarlas e incrustarlas en la captura. Se piden al mismo sitio del que la página ya las carga. |
-| Almacenamiento local del navegador | Tu última captura y tus preferencias de captura se guardan en `chrome.storage.local` para que el popup pueda seguir mostrándolas al reabrirlo. Nunca sale de tu navegador. Se borra desinstalando la extensión. |
+| Almacenamiento local del navegador | Tu última captura y tus preferencias de captura se guardan en `chrome.storage.local` para que el popup pueda seguir mostrándolas al reabrirlo. Nunca sale de tu navegador. La captura se borra con **Delete this capture** en el popup, y todo lo demás desinstalando la extensión. |
 | Descargas | Solo cuando pulsas **Save as a file**, para escribir el archivo `.h2f.json` donde tú elijas. |
 
 ## Contraseñas y datos de tarjeta
 
-Una captura nunca incluye lo escrito en los campos de contraseña. Los códigos de
-un solo uso y el número, el código de seguridad y el vencimiento de una tarjeta
-también se sustituyen por puntos cuando la página marca esos campos con los
-valores estándar de `autocomplete`. Un campo que la página no marca no se puede
-reconocer, así que revisa una captura antes de compartirla.
+Lo escrito en los campos de contraseña se sustituye por puntos. También los
+códigos de un solo uso y el número, el código de seguridad y el vencimiento de
+una tarjeta cuando la página identifica esos campos por su tipo, su
+`autocomplete`, su nombre o su etiqueta, y el texto que la propia página enseña
+como puntos. Un campo sin ninguna de esas señales no se puede reconocer: por
+ejemplo, una contraseña que decidiste mostrar en un campo sin nombre.
+
+De las direcciones web se quitan los códigos de acceso, los tokens y las firmas
+que se pueden reconocer, y la dirección de la página se guarda sin su consulta.
+Una captura puede incluir texto que está en la página pero no se ve. Revísala
+antes de compartirla.
 
 ## Para qué se usan tus datos
 

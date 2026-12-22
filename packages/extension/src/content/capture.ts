@@ -54,6 +54,7 @@ import {
 } from './layout';
 import { inPaintOrder } from './paint';
 import { preparePage } from './prepare';
+import { pageUrl, redactNode, redactUrl } from '../redact';
 import { collectTextGroups, formControlText, segmentStyle, type TextGroup } from './text';
 
 /** Elementos que nunca producen pixeles. */
@@ -1380,13 +1381,15 @@ export async function captureDocument(
     const assets: Record<string, Asset> = {};
     for (const [id, asset] of Object.entries(state.assets.assets)) {
       if (asset.error && !asset.data && !asset.svg) continue;
+      if (asset.src) asset.src = redactUrl(asset.src);
       assets[id] = asset;
     }
+    redactNode(rootNode);
 
     return {
       version: IR_VERSION,
       source: {
-        url: location.href,
+        url: pageUrl(location.href),
         title: document.title,
         capturedAt: new Date().toISOString(),
         viewport: { width: window.innerWidth, height: window.innerHeight },

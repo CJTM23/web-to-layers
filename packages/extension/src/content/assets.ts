@@ -9,6 +9,8 @@
  *      canvas queda "tainted").
  */
 
+import { imageType } from '../image-type';
+import { redactUrl } from '../redact';
 import { warn } from '@h2f/ir';
 import type { Asset } from '@h2f/ir';
 
@@ -310,7 +312,8 @@ async function fetchAsBase64(url: string, maxBytes: number): Promise<Payload | n
   if (!response.ok) return null;
   const blob = await response.blob();
   if (blob.size > maxBytes) throw new Error('asset too large');
-  return blobToPayload(blob);
+  const mime = imageType(blob.type, new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
+  return mime ? blobToPayload(new Blob([blob], { type: mime })) : null;
 }
 
 export async function blobToPayload(blob: Blob): Promise<Payload> {
@@ -535,6 +538,7 @@ async function rasterizeSvg(markup: string, warnings: string[]): Promise<Payload
 }
 
 function shorten(url: string): string {
+  url = redactUrl(url);
   return url.length > 80 ? `${url.slice(0, 77)}...` : url;
 }
 

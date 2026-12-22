@@ -13,6 +13,7 @@
  */
 
 import type { Asset, IRDocument, IRNode } from '@h2f/ir';
+import { redactFrames } from './redact';
 
 export interface FrameCapture {
   url: string;
@@ -109,6 +110,8 @@ export function stitchFrames(doc: IRDocument, frames: FrameCapture[]): number {
     delete node.meta!.frame;
   });
 
+  // Los que quedan ya no hacen falta para emparejar nada.
+  redactFrames(doc);
   return unresolved;
 }
 

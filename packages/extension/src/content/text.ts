@@ -10,6 +10,7 @@
  */
 
 import type { FontRef, Paint, Rect, TextSegment, TextSpec } from '@h2f/ir';
+import { MASK, isDisguised, isSecretField } from './secrets';
 import { parseColor, parseFontFamilies, parseFontWeight, px, toSolidPaint } from './css';
 
 /** Etiquetas que solo aportan formato y nunca generan una capa propia. */
@@ -234,7 +235,7 @@ function absorb(node: Node, collector: Collector, style: CSSStyleDeclaration, li
     if (child.nodeType === Node.TEXT_NODE) {
       const text = child as Text;
       const start = collector.builder.length;
-      collector.builder.append(text.data, style.whiteSpace);
+      collector.builder.append(isDisguised(style) ? MASK : text.data, style.whiteSpace);
       pushSegment(collector, start, collector.builder.length, runStyle);
       collector.consumed.add(child);
       continue;
@@ -401,7 +402,7 @@ export function collectTextGroups(
       }
       const c = ensure();
       const start = c.builder.length;
-      c.builder.append(text.data, style.whiteSpace);
+      c.builder.append(isDisguised(style) ? MASK : text.data, style.whiteSpace);
       pushSegment(c, start, c.builder.length, segmentStyle(style, baseLink));
       c.nodes.push(child);
       c.consumed.add(child);
@@ -444,22 +445,6 @@ export function collectTextGroups(
   return groups;
 }
 
-/** Siempre el mismo largo: el numero de caracteres tambien es informacion. */
-const MASK = '••••••••';
-
-const SECRET_AUTOCOMPLETE = /^(current-password|new-password|one-time-code|cc-(number|csc|exp|exp-month|exp-year))$/;
-
-/**
- * Contrasenas, codigos de un solo uso y datos de tarjeta. Se mira tambien
- * `autocomplete` porque el boton de "mostrar contrasena" convierte el campo en
- * uno de texto normal.
- */
-export function isSecretField(element: Element): boolean {
-  if ((element as HTMLInputElement).type === 'password') return true;
-  const hint = (element.getAttribute('autocomplete') ?? '').toLowerCase();
-  return hint.split(/\s+/).some((token) => SECRET_AUTOCOMPLETE.test(token));
-}
-
 /**
  * Texto directo de un control de formulario (value / placeholder).
  *
@@ -469,17 +454,18 @@ export function isSecretField(element: Element): boolean {
  */
 export function formControlText(element: Element, style: CSSStyleDeclaration): TextSpec | null {
   const tag = element.tagName.toLowerCase();
+  const secret = isSecretField(element) || isDisguised(style);
   let characters = '';
   if (tag === 'input') {
     const input = element as HTMLInputElement;
     if (input.type === 'checkbox' || input.type === 'radio' || input.type === 'hidden') return null;
-    characters = (input.value && isSecretField(input) ? MASK : input.value) || input.placeholder || '';
+    characters = (input.value && secret ? MASK : input.value) || input.placeholder || '';
   } else if (tag === 'textarea') {
     const area = element as HTMLTextAreaElement;
-    characters = (area.value && isSecretField(area) ? MASK : area.value) || area.placeholder || '';
+    characters = (area.value && secret ? MASK : area.value) || area.placeholder || '';
   } else if (tag === 'select') {
     const select = element as HTMLSelectElement;
-    characters = isSecretField(select) ? MASK : select.selectedOptions[0]?.text ?? '';
+    characters = secret ? MASK : select.selectedOptions[0]?.text ?? '';
   } else {
     return null;
   }

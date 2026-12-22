@@ -42,7 +42,7 @@ WHAT IT CANNOT KEEP
 A capture holds one moment of the page, so hover states, closed menus and hidden tabs are not in it. Skew and 3D transforms do not carry over. CSS Grid is worked out from positions.
 
 YOUR DATA
-Web to Layers reads the text, images and styles of a page only when you ask for a capture. The capture stays on your computer, and you carry it to Figma yourself. There is no server, no account and no analytics. Passwords are never included, and card details are hidden when the page marks those fields.
+Web to Layers reads the text, images and styles of a page only when you ask for a capture. The capture stays on your computer, and you carry it to Figma yourself. There is no server, no account and no analytics. Password fields are hidden, and so are card details when the page identifies those fields. Check a capture before you share it.
 
 Free and open source under the GPL 3.0. Not affiliated with Figma or Google.
 https://webtolayers.com/

@@ -5,7 +5,7 @@
  *
  *   node capture.mjs <url | file.html> [--out page.h2f.json] [--width 1440,768,480]
  *                    [--theme light,dark] [--selector "#hero"] [--ignore "#cookies,.ads"]
- *                    [--wait 1000] [--screenshot page.png]
+ *                    [--wait 1000] [--screenshot page.png] [--no-sandbox]
  *
  * Network use: the page itself, and the images that page refers to. Nothing else.
  */
@@ -27,10 +27,12 @@ function fail(message) {
 
 const KNOWN = ['out', 'width', 'theme', 'selector', 'ignore', 'wait', 'screenshot'];
 const options = {};
+let sandbox = true;
 let target;
 for (let i = 2; i < process.argv.length; i++) {
   const arg = process.argv[i];
   if (!arg.startsWith('--')) { target ??= arg; continue; }
+  if (arg === '--no-sandbox') { sandbox = false; continue; }
   const [name, inline] = arg.slice(2).split(/=(.*)/s);
   if (!KNOWN.includes(name)) fail(`unknown option --${name}. Options: ${KNOWN.map((k) => `--${k}`).join(' ')}`);
   options[name] = inline ?? process.argv[++i];
@@ -64,11 +66,23 @@ async function loadPlaywright() {
 }
 
 const { chromium } = await loadPlaywright();
+// Playwright turns the Chromium sandbox off unless told otherwise, and the page may be hostile.
 let browser;
+let noSandbox = false;
 for (const launch of [{}, { channel: 'chrome' }, { channel: 'chromium' }]) {
-  try { browser = await chromium.launch(launch); break; } catch { /* next */ }
+  try { browser = await chromium.launch({ ...launch, chromiumSandbox: sandbox }); break; } catch (error) {
+    noSandbox ||= /no usable sandbox|without --no-sandbox|sandbox_host|setuid sandbox|zygote_host/i.test(String(error?.message));
+  }
+}
+if (!browser && noSandbox) {
+  fail('Chromium cannot start its sandbox here, which is usual as root or inside a container. '
+    + 'Run it as a normal user, or add --no-sandbox only for a page you wrote or trust.');
 }
 if (!browser) fail('no Chromium found. Run: npx playwright install chromium');
+
+/** Text the page chose, cut down to what a name needs: the summary is read by an agent. */
+const plain = (value) => String(value ?? '').replace(/[^\p{L}\p{N} _-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+const number = (value) => Math.round(Number(value) || 0);
 
 const script = await readFile(join(here, 'page-capture.js'), 'utf8');
 const allowed = await allowedPrivateHosts(url);
@@ -109,20 +123,30 @@ try {
       await context.close();
     }
   }
+} catch (error) {
+  // The page can throw any text it likes.
+  await browser.close();
+  fail(`the capture failed: ${plain(String(error?.message ?? error).split('\n')[0].replace(/^page\.\w+: /, ''))}`);
 } finally {
   await browser.close();
 }
 
 const doc = composeViewports(captures);
-const slug = (doc.source.title || 'page').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'page';
+const slug = (doc.source.title || 'page').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-|-$/g, '') || 'page';
 const out = resolve(options.out ?? `${slug}.h2f.json`);
 const json = JSON.stringify(doc);
+/** How many of each code, and never the detail: the page writes it. The file keeps it. */
+const warnings = {};
+for (const warning of doc.warnings) {
+  const code = /^[EWN]\d{3}(?=:|$)/.exec(String(warning))?.[0] ?? 'other';
+  warnings[code] = (warnings[code] ?? 0) + 1;
+}
 await writeFile(out, json);
 console.log(JSON.stringify({
   file: out,
   megabytes: +(Buffer.byteLength(json) / 1048576).toFixed(2),
-  boards: captures.map((c) => ({ width: c.width, theme: c.theme, height: Math.round(c.doc.root.rect.height) })),
-  layers: doc.stats.nodes, text: doc.stats.texts, images: Object.keys(doc.assets).length,
-  fonts: [...new Set(doc.fonts.map((f) => f.family))],
-  warnings: doc.warnings,
+  boards: captures.map((c) => ({ width: c.width, theme: c.theme, height: number(c.doc.root.rect.height) })),
+  layers: number(doc.stats.nodes), text: number(doc.stats.texts), images: Object.keys(doc.assets).length,
+  fonts: [...new Set(doc.fonts.map((f) => plain(f.family)))].slice(0, 30),
+  warnings,
 }, null, 2));
