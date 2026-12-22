@@ -81,7 +81,14 @@ function textSignature(node: IRNode): string {
   if (!node.text) return '';
   // Se compara el formato, no el contenido.
   const segments = node.text.segments
-    .map((segment) => `${segment.font.family}:${segment.font.weight}:${segment.fontSize}:${segment.textCase}`)
+    .map((segment) => {
+      // El color tambien: una instancia hereda el del maestro, y un titulo
+      // blanco sobre morado acababa oscuro.
+      const color = segment.fills
+        .map((fill) => (fill.type === 'SOLID' ? [fill.color.r, fill.color.g, fill.color.b].map((c) => round(c * 255)).join('.') : fill.type))
+        .join('+');
+      return `${segment.font.family}:${segment.font.weight}:${segment.fontSize}:${segment.textCase}:${color}`;
+    })
     .join(',');
   const lines = node.text.characters.split('\n').length;
   return `t[${segments}]${node.text.textAlignHorizontal}${lines}`;
@@ -174,6 +181,22 @@ export function planComponents(root: IRNode, options: ImportOptions): ComponentP
   };
   collect(root);
 
+  // Una pagina sin tema oscuro da dos tableros identicos. Repetirse no convierte
+  // una pagina entera en componente: lo que ocupa mas de medio tablero, el
+  // tablero incluido, se queda como marco y se mira dentro.
+  const tooLarge = new Set<string>();
+  if (root.id === 'viewports') {
+    for (const board of root.children) {
+      const half = subtreeSize(board) / 2;
+      const mark = (node: IRNode) => {
+        if (subtreeSize(node) <= half) return;
+        tooLarge.add(node.id);
+        node.children.forEach(mark);
+      };
+      mark(board);
+    }
+  }
+
   const viable = new Set<string>();
   for (const candidate of candidates.values()) {
     if (candidate.nodes.length >= options.componentMinRepeats) viable.add(candidate.signature);
@@ -192,7 +215,7 @@ export function planComponents(root: IRNode, options: ImportOptions): ComponentP
 
   const assign = (node: IRNode) => {
     const signature = keys.get(node.id)!;
-    if (viable.has(signature)) {
+    if (viable.has(signature) && !tooLarge.has(node.id)) {
       plan.keyOf.set(node.id, signature);
       plan.instances++;
       if (!plan.masterOf.has(signature)) {

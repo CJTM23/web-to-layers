@@ -2256,7 +2256,7 @@
     const borders = readBorders(style);
     const sides = [borders.top, borders.right, borders.bottom, borders.left];
     const visible = sides.filter((s) => s.width > 0 && s.style !== "none" && s.style !== "hidden" && s.color.a > 1e-3);
-    if (!visible.length) return void 0;
+    if (!visible.length) return ringStroke(style);
     const dominant = visible.reduce((a, b) => b.width > a.width ? b : a);
     const weights = [
       borders.top.style !== "none" && borders.top.color.a > 1e-3 ? borders.top.width : 0,
@@ -2271,19 +2271,38 @@
       dash: dashPatternFor(dominant.style, dominant.width)
     };
   }
-  function buildEffects(style) {
-    return [...parseBoxShadow(style.boxShadow), ...parseFilterEffects(style)];
+  function insetRing(style) {
+    return parseBoxShadow(style.boxShadow).find(isInsetRing);
+  }
+  function isInsetRing(shadow) {
+    return shadow.type === "INNER_SHADOW" && shadow.offset.x === 0 && shadow.offset.y === 0 && shadow.radius === 0 && shadow.spread > 0 && shadow.color.a > 1e-3;
+  }
+  function ringStroke(style) {
+    const ring = insetRing(style);
+    if (!ring) return void 0;
+    const { spread } = ring;
+    return { paint: toSolidPaint(ring.color), weights: [spread, spread, spread, spread], align: "INSIDE" };
+  }
+  function buildEffects(style, stroke) {
+    const shadows = parseBoxShadow(style.boxShadow);
+    const borders = readBorders(style);
+    const bordered = [borders.top, borders.right, borders.bottom, borders.left].some(
+      (s) => s.width > 0 && s.style !== "none" && s.style !== "hidden" && s.color.a > 1e-3
+    );
+    const asStroke = stroke && !bordered ? shadows.findIndex(isInsetRing) : -1;
+    return [...shadows.filter((_, i) => i !== asStroke), ...parseFilterEffects(style)];
   }
   function buildStyle(element, style, rect, state) {
     const opacity = parseFloat(style.opacity);
+    const stroke = buildStroke(style);
     return {
       opacity: Number.isFinite(opacity) ? opacity : 1,
       visible: style.visibility !== "hidden" && style.visibility !== "collapse",
       blendMode: style.mixBlendMode && style.mixBlendMode !== "normal" ? style.mixBlendMode : void 0,
       fills: buildFills(element, style, rect, state),
-      stroke: buildStroke(style),
+      stroke,
       cornerRadius: parseCornerRadius(style, rect),
-      effects: buildEffects(style),
+      effects: buildEffects(style, stroke),
       rotation: 0
     };
   }
@@ -2598,13 +2617,18 @@
       return position === "fixed" || position === "absolute" && style.position === "static";
     });
   }
+  function isInClosedDetails(element) {
+    const parent = element.parentElement;
+    if (!parent || parent.tagName !== "DETAILS" || parent.open) return false;
+    return element !== parent.querySelector(":scope > summary");
+  }
   function buildNode(element, ctx, state) {
     if (shouldSkip(element, state)) {
       state.stats.skipped++;
       return null;
     }
     const style = getComputedStyle(element);
-    if (style.display === "none" || style["contentVisibility"] === "hidden" || isVisuallyClipped(style) || isCollapsed(element, style)) {
+    if (style.display === "none" || style["contentVisibility"] === "hidden" || isVisuallyClipped(style) || isCollapsed(element, style) || isInClosedDetails(element)) {
       state.stats.skipped++;
       return null;
     }
@@ -2795,8 +2819,9 @@
       }
       return finish(node, element, style, rect, ctx, state);
     }
+    const folded = element.tagName === "DETAILS" && !element.open;
     const childNodes = Array.from(element.childNodes);
-    const textGroups = collectTextGroups(element, style, { x: 0, y: 0 });
+    const textGroups = folded ? [] : collectTextGroups(element, style, { x: 0, y: 0 });
     const consumed = /* @__PURE__ */ new Set();
     for (const group of textGroups) for (const item of group.consumed) consumed.add(item);
     const textClip = clipsText(style) ? { x: raw.left, y: raw.top, width: raw.width, height: raw.height } : null;

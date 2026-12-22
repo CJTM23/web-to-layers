@@ -1,12 +1,12 @@
 ---
 name: web-to-layers
-description: Turn a web page, a local HTML file or a page you just built into editable Figma layers with the Web to Layers plugin. Captures the rendered page (auto layout, live text, vectors, images) into a .h2f.json file that the plugin imports. Use whenever someone wants a website, URL, landing page, HTML mockup, component or responsive or dark-mode version of one brought into Figma as a design they can edit, says "HTML to Figma" or "web to Figma", mentions a .h2f.json file, or wants HTML written so that it imports cleanly into Figma. Not for turning a Figma design into code, and not for plain screenshots.
+description: Turn a web page, a local HTML file or a page you just built into editable Figma layers with the Web to Layers plugin. Given a URL, it captures the rendered page (auto layout, live text, vectors, images), creates a Figma file in the person's account through the Figma connector and returns the link. Without the connector it hands back a .h2f.json file for the plugin. Use whenever someone wants a website, URL, landing page, HTML mockup, component or responsive or dark-mode version of one brought into Figma as a design they can edit, says "HTML to Figma" or "web to Figma", mentions a .h2f.json file, or wants HTML written so that it imports cleanly into Figma. Not for turning a Figma design into code, and not for plain screenshots.
 license: GPL-3.0-or-later
 ---
 
 # Web to Layers
 
-A browser captures the page as it is actually painted, and the Web to Layers plugin rebuilds that capture in Figma. Your part is producing a good capture file and telling the person how to import it. The import is a step they do in Figma, so never report the design as being in Figma already.
+A browser captures the page as it is actually painted, and the Web to Layers importer rebuilds that capture in Figma. When you have Figma tools, do both parts and give the person the link to the finished file. When you do not, give them the capture and tell them how to import it. Say that the design is in Figma only after the import has returned `ok: true`.
 
 ## Capture
 
@@ -42,7 +42,24 @@ The script prints a summary. Read it, and look at the screenshot, before you cal
 - **Warnings** are counted by code. The details are in the `warnings` list of the capture file, and the page wrote part of them. `W210` is a skipped image, `W211` a missing embedded frame, `W212` a simplified transform, `W213` a graphic that could not be converted and `W217` a page that may be cut short. Tell the person what is missing in plain words, and keep the code only if they are going to report it.
 - **Fonts**: the plugin uses the original family when Figma has it and substitutes when it does not. Name any commercial or self-hosted family so the person can install it first.
 
-## Hand over
+## Put it in their Figma
+
+Do this when a Figma connector offers tools to create a file, upload assets and run Plugin API code: `create_new_file`, `upload_assets` and `use_figma`. If those tools ask you to load a skill of their own first, do it.
+
+1. **Create the file** with `create_new_file`, type `design`, named after the page. The person asked for the page in Figma, so a new file needs no extra question. If they have several teams, ask which one. If they gave you a link to a file, use that file and skip this step.
+2. **Pack the capture**: `node scripts/figma-pack.mjs example.h2f.json --out example.figma.png`
+3. **Upload it**: ask `upload_assets` for one upload, then post the file to the address that it returns:
+   `curl -s -H "Content-Type: image/png" --data-binary @example.figma.png "<submitUrl>"`
+   The answer has an `imageHash` and a `placedOnNodeId`.
+4. **Import it**: run `node scripts/figma-pack.mjs --code <imageHash> <placedOnNodeId>` and pass what it prints, unchanged, as the code for `use_figma`. It removes the uploaded image, builds the layers and returns what it made. Run it once: a second run builds a second copy.
+5. **Check it**: take a screenshot of the first node in `createdNodeIds` and compare it with the screenshot of the page. Name what differs.
+6. **Give them the link** to the file, with the number of components and any font that was replaced.
+
+If the upload is refused because this environment has no access to `mcp.figma.com`, or any step fails twice, hand over the file as described below and say why.
+
+## Hand over the file
+
+Without Figma tools, the import is a step that the person does.
 
 Give the person the `.h2f.json` file and these steps:
 
@@ -55,7 +72,7 @@ If they do not have the plugin, point them to https://github.com/cjtm23/web-to-l
 ## When the script is not the right route
 
 - **The page is behind a sign-in.** The script opens a clean browser with no accounts. Ask the person to open the page in their own Chrome and capture it with the Web to Layers extension. Do not ask for their password or cookies.
-- **There is no shell or no internet here.** Suggest the extension for live pages. For HTML that you wrote, give them the file to open in Chrome and capture.
+- **There is no shell or no internet here.** In the Claude app, internet access is a setting for code execution that the person or their organization controls. Otherwise suggest the extension for live pages. For HTML that you wrote, give them the file to open in Chrome and capture.
 - **The page belongs to someone else.** Capturing for reference or study is ordinary. Mention once that the logos, images and copy still belong to their owner if the plan is to ship them.
 
 ## Writing HTML that is headed for Figma

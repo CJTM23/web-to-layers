@@ -32,18 +32,18 @@ const label = (characters, rect, text = {}, extra) => ({
   },
 });
 
-async function importPage(children, options = {}) {
+async function importPage(children, options = {}, page = frame(box(0, 0, 1000, 600), children)) {
   const { figma, __html__, record } = createFigmaStub();
   const sandbox = { figma, __html__, console, setTimeout, clearTimeout, Uint8Array };
   sandbox.globalThis = sandbox;
   createContext(sandbox);
   runInContext(await readFile(resolve(root, 'packages/figma-plugin/dist/code.js'), 'utf8'), sandbox);
   const base = JSON.parse(await readFile(resolve(root, 'examples/demo-capture.h2f.json'), 'utf8'));
-  const page = frame(box(0, 0, 1000, 600), children);
   await figma.ui.onmessage({ type: 'import', doc: { ...base, root: page, assets: {}, fonts: [], warnings: [], stats: { ...base.stats, nodes: 10 } }, options });
   const texts = new Map();
   const walk = (node) => { if (node.type === 'TEXT') texts.set(node.characters, node); node.children?.forEach(walk); };
   record.page.children.forEach(walk);
+  texts.top = record.page.children;
   return texts;
 }
 // Lo que mide el doble: 0,55 del cuerpo por letra.
@@ -132,4 +132,29 @@ test('los enlaces del texto se pueden dejar fuera, y cada repeticion lleva el su
   assert.equal(last((await importPage(cards(), options)).get('Ver mas')), 'https://example.com/40');
   assert.equal(last((await importPage([link('https://example.com/a', 0)], { importLinks: false })).get('Ver mas')), undefined);
   assert.equal(last((await importPage([link('https://example.com/a', 0)])).get('Ver mas')), 'https://example.com/a');
+});
+
+test('dos tableros identicos no convierten la pagina en un componente', async () => {
+  const card = (y) => frame(box(0, y, 200, 60), [label('Titulo', box(0, y, 200, 28)), label('Detalle', box(0, y + 30, 200, 28))], { mode: 'VERTICAL' });
+  const board = (x) => frame(box(x, 0, 400, 300), [frame(box(x, 0, 400, 300), [card(0), card(80), card(160)], { mode: 'VERTICAL' })], { mode: 'VERTICAL' });
+  const boards = { ...frame(box(0, 0, 900, 300), [board(0), board(500)]), id: 'viewports' };
+  const { top } = await importPage([], { createComponents: true, componentMinNodes: 3, componentMinRepeats: 2 }, boards);
+  const types = [];
+  const walk = (node) => { types.push([node.type, node.width]); node.children?.forEach(walk); };
+  top.forEach(walk);
+  const reused = types.filter(([type]) => type === 'COMPONENT' || type === 'INSTANCE');
+  assert.ok(reused.length >= 6, 'las tarjetas si se repiten');
+  assert.ok(reused.every(([, width]) => width <= 200), 'pero la pagina no');
+});
+
+test('dos tarjetas con el texto de otro color no son el mismo componente', async () => {
+  const card = (y, r) => {
+    const title = label(`Titulo ${y}`, box(0, y, 200, 28));
+    title.text.segments[0].fills = [{ type: 'SOLID', color: { r, g: r, b: r }, opacity: 1 }];
+    return frame(box(0, y, 200, 60), [title, label(`Detalle ${y}`, box(0, y + 30, 200, 28))], { mode: 'VERTICAL' });
+  };
+  const options = { createComponents: true, componentMinNodes: 3, componentMinRepeats: 2 };
+  const kinds = async (cards) => (await importPage(cards, options)).top.flatMap(function all(node) { return [node.type, ...(node.children ?? []).flatMap(all)]; });
+  assert.ok((await kinds([card(0, 0), card(80, 0)])).includes('INSTANCE'));
+  assert.ok(!(await kinds([card(0, 0), card(80, 1)])).includes('INSTANCE'));
 });

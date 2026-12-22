@@ -16,7 +16,8 @@ con auto layout, texto editable, componentes, vectores y estilos locales.
 - **Captura varios anchos a la vez**, en claro y en oscuro.
 - **Pídele la captura a Claude Code o a Codex** con la
   [skill de Web to Layers](plugins/web-to-layers/README.md).
-- **Tu página se queda en tu computadora.** No hay cuenta, analítica ni servidor.
+- **Tu página es solo tuya.** No hay cuenta, analítica ni servidor nuestro. La
+  página va de tu computadora a tu propio Figma.
 
 | Captura en Chrome | Importa en Figma |
 |---|---|

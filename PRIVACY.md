@@ -2,14 +2,15 @@
 
 **Last updated: 22 December 2026**
 
-Web to Layers is a Chrome extension and a Figma plugin that turn a web page you are
-looking at into editable Figma layers.
+Web to Layers is a Chrome extension, a Figma plugin and a skill for AI agents that
+turn a web page into editable Figma layers.
 
 ## The short version
 
 Web to Layers has no servers. It does not collect, transmit, sell, or share any of
-your data with anyone, including its author. Everything happens inside your
-browser and inside Figma, on your own machine.
+your data with anyone, including its author. The extension and the plugin work
+inside your browser and inside Figma, on your own machine. The skill can place a
+capture in your own Figma account, and only when you ask for it.
 
 There is no analytics, no telemetry, no crash reporting, no advertising, and no
 user account.
@@ -38,7 +39,7 @@ before you share it.
 ## How your data is used
 
 The content of the pages you capture is used only to create the capture you
-asked for. It is processed and stored on your own computer. It is not sent to
+asked for. The extension processes and stores it on your own computer. It is not sent to
 the author or to anyone else, it is not sold, and it is not used for
 advertising, for credit decisions or for any other purpose. No person reads it.
 The use of this information complies with the Chrome Web Store User Data Policy,
@@ -76,10 +77,24 @@ including the Limited Use requirements.
 
 ## Where captures go
 
-A capture stays on your computer. There is no automatic transfer of any kind:
+A capture made with the extension stays on your computer. There is no automatic transfer of any kind:
 you move it to Figma yourself, either by copying the JSON and pasting it into
 the plugin, or by saving the `.h2f.json` file and dragging it into the plugin
 window. Nothing is sent anywhere in between.
+
+## The skill for AI agents
+
+The skill runs inside the agent you already use, such as Claude Code or Codex. It
+opens the page in a clean browser, without your accounts, and writes the capture
+where the agent is working. That is your computer, or the cloud workspace of the
+agent if it runs there.
+
+When you ask for the page in Figma and you have connected Figma to your agent, it
+uploads the capture to a file in your own Figma account. Without that connection
+it gives you the file, and you carry it yourself. Nothing is sent to the author.
+
+The agent can read the capture and a picture of the page to check the result. What
+your agent and Figma do with that content follows their own privacy policies.
 
 ## The Figma plugin
 
@@ -108,14 +123,15 @@ Questions or concerns: open an issue at
 
 **Última actualización: 22 de diciembre de 2026**
 
-Web to Layers es una extensión de Chrome y un plugin de Figma que convierten una
-página web que estás viendo en capas editables de Figma.
+Web to Layers es una extensión de Chrome, un plugin de Figma y una skill para
+agentes de IA que convierten una página web en capas editables de Figma.
 
 ## En corto
 
 Web to Layers no tiene servidores. No recoge, transmite, vende ni comparte ningún
-dato tuyo con nadie, tampoco con su autor. Todo ocurre dentro de tu navegador y
-dentro de Figma, en tu propia máquina.
+dato tuyo con nadie, tampoco con su autor. La extensión y el plugin trabajan dentro
+de tu navegador y dentro de Figma, en tu propia máquina. La skill puede poner una
+captura en tu propia cuenta de Figma, y solo cuando se lo pides.
 
 No hay analítica, ni telemetría, ni informes de errores, ni publicidad, ni
 cuentas de usuario.
@@ -145,7 +161,7 @@ antes de compartirla.
 ## Para qué se usan tus datos
 
 El contenido de las páginas que capturas se usa solo para crear la captura que
-pediste. Se procesa y se guarda en tu propia computadora. No se envía al autor
+pediste. La extensión lo procesa y lo guarda en tu propia computadora. No se envía al autor
 ni a nadie, no se vende y no se usa para publicidad, decisiones de crédito ni
 ningún otro fin. Ninguna persona lo lee. El uso de esta información cumple la
 política de datos de usuario de la Chrome Web Store, incluidos los requisitos de
@@ -184,10 +200,24 @@ uso limitado.
 
 ## Dónde acaban las capturas
 
-Una captura se queda en tu ordenador. No hay transferencia automática de ningún
+Una captura hecha con la extensión se queda en tu computadora. No hay transferencia automática de ningún
 tipo: la llevas a Figma tú, copiando el JSON y pegándolo en el plugin, o
 guardando el archivo `.h2f.json` y arrastrándolo a la ventana del plugin. En
 medio no se manda nada a ningún sitio.
+
+## La skill para agentes de IA
+
+La skill funciona dentro del agente que ya usas, como Claude Code o Codex. Abre la
+página en un navegador limpio, sin tus cuentas, y escribe la captura donde trabaja
+el agente. Eso es tu computadora, o el espacio en la nube del agente si trabaja ahí.
+
+Cuando pides la página en Figma y has conectado Figma a tu agente, sube la captura
+a un archivo de tu propia cuenta de Figma. Sin esa conexión te da el archivo y lo
+llevas tú. No se manda nada al autor.
+
+El agente puede leer la captura y una imagen de la página para comprobar el
+resultado. Lo que tu agente y Figma hacen con ese contenido sigue sus propias
+políticas de privacidad.
 
 ## El plugin de Figma
 

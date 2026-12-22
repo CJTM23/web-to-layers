@@ -22,6 +22,7 @@ import {
   type Paint,
   type Quad,
   type Rect,
+  type ShadowEffect,
   type StrokeSpec,
   type StyleSpec,
   type TextSpec,
@@ -230,7 +231,7 @@ function buildStroke(style: CSSStyleDeclaration): StrokeSpec | undefined {
   const borders = readBorders(style);
   const sides = [borders.top, borders.right, borders.bottom, borders.left];
   const visible = sides.filter((s) => s.width > 0 && s.style !== 'none' && s.style !== 'hidden' && s.color.a > 0.001);
-  if (!visible.length) return undefined;
+  if (!visible.length) return ringStroke(style);
 
   // Figma admite un solo color de trazo por nodo: usamos el del lado mas
   // grueso, que es el que domina visualmente.
@@ -249,20 +250,55 @@ function buildStroke(style: CSSStyleDeclaration): StrokeSpec | undefined {
   };
 }
 
-function buildEffects(style: CSSStyleDeclaration): Effect[] {
-  return [...parseBoxShadow(style.boxShadow), ...parseFilterEffects(style)];
+/**
+ * `box-shadow: inset 0 0 0 1.5px` es un borde escrito de otra manera. Como
+ * sombra interior Figma no lo pinta en un marco sin relleno, y el boton se
+ * quedaba sin contorno.
+ */
+function insetRing(style: CSSStyleDeclaration): ShadowEffect | undefined {
+  return parseBoxShadow(style.boxShadow).find(isInsetRing);
+}
+
+function isInsetRing(shadow: ShadowEffect): boolean {
+  return (
+    shadow.type === 'INNER_SHADOW' &&
+    shadow.offset.x === 0 &&
+    shadow.offset.y === 0 &&
+    shadow.radius === 0 &&
+    shadow.spread > 0 &&
+    shadow.color.a > 0.001
+  );
+}
+
+function ringStroke(style: CSSStyleDeclaration): StrokeSpec | undefined {
+  const ring = insetRing(style);
+  if (!ring) return undefined;
+  const { spread } = ring;
+  return { paint: toSolidPaint(ring.color), weights: [spread, spread, spread, spread], align: 'INSIDE' };
+}
+
+function buildEffects(style: CSSStyleDeclaration, stroke: StrokeSpec | undefined): Effect[] {
+  const shadows = parseBoxShadow(style.boxShadow);
+  // Sin borde propio, el anillo ya ha salido como trazo.
+  const borders = readBorders(style);
+  const bordered = [borders.top, borders.right, borders.bottom, borders.left].some(
+    (s) => s.width > 0 && s.style !== 'none' && s.style !== 'hidden' && s.color.a > 0.001,
+  );
+  const asStroke = stroke && !bordered ? shadows.findIndex(isInsetRing) : -1;
+  return [...shadows.filter((_, i) => i !== asStroke), ...parseFilterEffects(style)];
 }
 
 function buildStyle(element: Element, style: CSSStyleDeclaration, rect: Rect, state: CaptureState): StyleSpec {
   const opacity = parseFloat(style.opacity);
+  const stroke = buildStroke(style);
   return {
     opacity: Number.isFinite(opacity) ? opacity : 1,
     visible: style.visibility !== 'hidden' && style.visibility !== 'collapse',
     blendMode: style.mixBlendMode && style.mixBlendMode !== 'normal' ? style.mixBlendMode : undefined,
     fills: buildFills(element, style, rect, state),
-    stroke: buildStroke(style),
+    stroke,
     cornerRadius: parseCornerRadius(style, rect),
-    effects: buildEffects(style),
+    effects: buildEffects(style, stroke),
     rotation: 0,
   };
 }
@@ -730,6 +766,16 @@ function isCollapsed(element: Element, style: CSSStyleDeclaration): boolean {
   });
 }
 
+/**
+ * Lo que guarda un `<details>` cerrado: todo menos su `<summary>`. El navegador
+ * lo esconde por dentro, sin que se vea en el estilo de cada hijo.
+ */
+function isInClosedDetails(element: Element): boolean {
+  const parent = element.parentElement;
+  if (!parent || parent.tagName !== 'DETAILS' || (parent as HTMLDetailsElement).open) return false;
+  return element !== parent.querySelector(':scope > summary');
+}
+
 function buildNode(element: Element, ctx: WalkContext, state: CaptureState): IRNode | null {
   if (shouldSkip(element, state)) {
     state.stats.skipped++;
@@ -741,7 +787,8 @@ function buildNode(element: Element, ctx: WalkContext, state: CaptureState): IRN
     style.display === 'none' ||
     (style as unknown as Record<string, string>)['contentVisibility'] === 'hidden' ||
     isVisuallyClipped(style) ||
-    isCollapsed(element, style)
+    isCollapsed(element, style) ||
+    isInClosedDetails(element)
   ) {
     state.stats.skipped++;
     return null;
@@ -968,8 +1015,10 @@ function buildNode(element: Element, ctx: WalkContext, state: CaptureState): IRN
 
   /* --- Hijos: texto en linea + elementos -------------------------- */
 
+  // En un `<details>` cerrado, el texto suelto tampoco se ve.
+  const folded = element.tagName === 'DETAILS' && !(element as HTMLDetailsElement).open;
   const childNodes = Array.from(element.childNodes);
-  const textGroups: TextGroup[] = collectTextGroups(element, style, { x: 0, y: 0 });
+  const textGroups: TextGroup[] = folded ? [] : collectTextGroups(element, style, { x: 0, y: 0 });
   const consumed = new Set<ChildNode>();
   for (const group of textGroups) for (const item of group.consumed) consumed.add(item);
   const textClip = clipsText(style)

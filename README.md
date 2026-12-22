@@ -13,10 +13,10 @@ components, vectors and local styles.
   including pages behind your sign-in.
 - **Convert a local HTML file**, or a page that Claude or ChatGPT wrote.
 - **Capture several breakpoints at once**, in light and in dark.
-- **Ask Claude Code or Codex for the capture** with the
+- **Give Claude or Codex a URL and get a Figma link back** with the
   [Web to Layers skill](plugins/web-to-layers/README.md).
-- **Keep the page on your computer.** There is no account, no analytics and no
-  server.
+- **Keep the page to yourself.** There is no account, no analytics and no server
+  of ours. The page goes from your computer to your own Figma.
 
 | Capture in Chrome | Import in Figma |
 |---|---|
@@ -34,7 +34,8 @@ components, vectors and local styles.
 
 Everything happens on your machine. You carry the capture from Chrome to Figma
 yourself, by clipboard or as a file, and the plugin declares no network access
-at all.
+at all. The skill is the exception: when you ask for the page in Figma, your
+agent uploads the capture to a file in your own Figma account.
 
 ---
 

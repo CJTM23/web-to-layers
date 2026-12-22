@@ -31,5 +31,13 @@ await build({
   bundle: true, format: 'esm', platform: 'node', target: ['node18'], banner,
   alias: { '@h2f/ir': resolve(root, 'packages/ir/src/index.ts') },
 });
+// El importador del plugin, tal cual: la skill lo ejecuta en Figma a traves del conector.
+await build({
+  entryPoints: [resolve(root, 'packages/figma-plugin/src/code.ts')],
+  outfile: resolve(out, 'figma-importer.js'),
+  bundle: true, format: 'iife', platform: 'neutral', mainFields: ['module', 'main'], target: ['es2018'],
+  banner: { js: banner.js.replace('packages/extension', 'packages/figma-plugin') },
+  alias: { '@h2f/ir': resolve(root, 'packages/ir/src/index.ts') },
+});
 await copyFile(resolve(root, 'LICENSE'), resolve(plugin, 'LICENSE'));
 await writeFile(resolve(plugin, 'assets/icon.png'), makeIcon(512));
