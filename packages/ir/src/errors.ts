@@ -71,6 +71,11 @@ export const MESSAGES = {
     help: 'Capture the current width on its own, then add the others one at a time.',
     actions: ['retry'],
   },
+  E204: {
+    title: 'This capture is too large',
+    help: 'Choose fewer widths or themes, or capture one section with Pick element.',
+    actions: ['retry'],
+  },
   W210: { title: '{n} images were skipped', one: '1 image was skipped', help: 'The site did not let them be downloaded. Their space is kept in the layout.' },
   W211: { title: '{n} embedded frames are missing', one: '1 embedded frame is missing', help: 'They did not answer in time, or the site isolates them.' },
   W212: { title: '{n} transforms were simplified', one: '1 transform was simplified', help: 'Figma has no skew or 3D here, so only the position was kept.' },
@@ -184,6 +189,7 @@ const CHROME_REASONS: Array<[RegExp, MessageCode]> = [
   [/chrome(-extension|-untrusted)?:\/\/|edge:\/\/|about:|devtools:|extensions gallery|webstore/i, 'E102'],
   [/receiving end does not exist|message (port|channel) closed|no tab with id|frame .*(removed|was removed)|tab was closed/i, 'E104'],
   [/cannot access|cannot be scripted/i, 'E103'],
+  [/maximum allowed size|invalid string length|array buffer allocation/i, 'E204'],
 ];
 
 export interface Failure {

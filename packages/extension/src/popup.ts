@@ -13,6 +13,7 @@ import {
   type IRDocument,
   type MessageCode,
 } from '@h2f/ir';
+import { unpack, type Packed } from './transfer';
 import { hydrateIcons, icon, type IconName } from '../../ui/src/icons';
 import { clearNotice, renderNotice, renderWarnings } from '../../ui/src/notice';
 import { artOf } from '../../ui/src/routes';
@@ -479,6 +480,11 @@ async function forget(): Promise<void> {
   status('Capture deleted from this browser.');
 }
 
+/** Trae la captura del service worker, entera o por trozos segun lo que pese. */
+function receive(packed: Packed | undefined): Promise<IRDocument | undefined> {
+  return unpack(packed ?? {}, (request) => chrome.runtime.sendMessage(request));
+}
+
 async function activeTab(): Promise<chrome.tabs.Tab> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) throw new CodedError('E101');
@@ -532,16 +538,17 @@ async function capture(target: 'page' | 'pick'): Promise<void> {
       // mide la pestana es el service worker, que puede medirla siempre.
       viewports: readViewportPicks(),
       themes: readThemes(),
-    })) as { ok: boolean; doc?: IRDocument; code?: string; error?: string };
+    })) as { ok: boolean; packed?: Packed; code?: string; error?: string };
 
-    if (!response?.ok || !response.doc) throw toFailure(response ?? 'No answer from the extension.');
-    showResult(response.doc);
+    const doc = response?.ok ? await receive(response.packed) : undefined;
+    if (!doc) throw toFailure(response ?? 'No answer from the extension.');
+    showResult(doc);
     // Primero al portapapeles y despues a disco. Al reves, un fallo al guardar
     // —una captura con imagenes pasa el tope de `storage.local` sin
     // despeinarse— se llevaba por delante el copiado, que es lo que el usuario
     // ha venido a hacer: la captura se perdia entera por no poder recordarla.
     await deliver();
-    await remember(response.doc);
+    await remember(doc);
     // Ya ha capturado: la explicacion deja de hacer falta.
     await dismissIntro();
   } catch (error) {
@@ -731,9 +738,9 @@ void (async () => {
     // Termino una captura pero el disco no pudo con ella. El service worker la
     // tiene en memoria y sigue vivo: acaba de abrir este popup.
     const held = (await chrome.runtime.sendMessage({ type: 'h2f:last-doc' }).catch(() => null)) as
-      | { ok: boolean; doc?: IRDocument }
+      | { ok: boolean; packed?: Packed }
       | null;
-    doc = held?.doc;
+    doc = await receive(held?.packed).catch(() => undefined);
   }
   if (!doc) return;
 

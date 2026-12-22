@@ -44,6 +44,21 @@ export function prefixTree(node: IRNode, prefix: string, assets: Map<string, str
   for (const child of node.children) prefixTree(child, prefix, assets);
 }
 
+/**
+ * La misma foto sale en todos los anchos y temas. Guardarla una vez por mesa
+ * multiplicaba el peso por dieciocho, asi que las iguales comparten objeto.
+ */
+export function shareAssets(doc: IRDocument, seen: Map<string, Asset>): void {
+  for (const [id, asset] of Object.entries(doc.assets)) {
+    const content = asset.data ?? asset.svg;
+    if (!content) continue;
+    const key = [asset.kind, asset.mime, asset.width, asset.height, content].join('|');
+    const same = seen.get(key);
+    if (same) doc.assets[id] = same;
+    else seen.set(key, asset);
+  }
+}
+
 function emptyLayout(): LayoutSpec {
   return {
     mode: 'NONE',
@@ -115,11 +130,16 @@ export function composeViewports(captures: ViewportCapture[]): IRDocument {
     top += tallest + GAP;
   }
 
+  const shared = new Map<string, Asset>();
+  const placed = new Map<Asset, string>();
+
   captures.forEach((capture, index) => {
+    shareAssets(capture.doc, shared);
     const prefix = `v${index}:`;
     const map = new Map<string, string>();
     for (const [id, asset] of Object.entries(capture.doc.assets)) {
-      const renamed = `${prefix}${id}`;
+      const renamed = placed.get(asset) ?? `${prefix}${id}`;
+      placed.set(asset, renamed);
       map.set(id, renamed);
       assets[renamed] = asset;
     }

@@ -9,6 +9,7 @@
 import { CodedError, toFailure } from '@h2f/ir';
 import type { CaptureOptions, IRDocument } from '@h2f/ir';
 import { captureDocument } from './capture';
+import { pack, partOf, type PartRequest } from '../transfer';
 import { cancelPick, pickElement } from './picker';
 
 export interface CaptureRequest {
@@ -84,7 +85,7 @@ async function handle(request: CaptureRequest): Promise<CaptureResponse> {
     if (request.target === 'pick' && hasRuntime()) {
       // El popup ya se cerro al hacer clic en la pagina, asi que el resultado
       // se entrega al service worker en lugar de devolverlo.
-      chrome.runtime.sendMessage({ type: 'h2f:captured', doc }).catch(() => undefined);
+      chrome.runtime.sendMessage({ type: 'h2f:captured', packed: pack(doc) }).catch(() => undefined);
     }
     return { ok: true, doc };
   } catch (error) {
@@ -139,6 +140,12 @@ if (window.__H2F__?.build !== __H2F_BUILD__) {
         cancelPick();
         return undefined;
       }
+      if ((message as { type?: string })?.type === 'h2f:part') {
+        // Solo contesta el script que guarda esa captura.
+        const part = partOf(message as unknown as PartRequest);
+        if (part !== null) sendResponse(part);
+        return undefined;
+      }
       if (message?.type !== 'h2f:capture') return undefined;
       // Un listener de un build anterior deja pasar el mensaje al vigente.
       if (window.__H2F__?.build !== __H2F_BUILD__) return undefined;
@@ -171,14 +178,17 @@ if (window.__H2F__?.build !== __H2F_BUILD__) {
                 type: 'h2f:frame-capture',
                 captureId: message.captureId,
                 url: location.href,
-                doc: response.doc,
+                packed: pack(response.doc),
               })
               .catch(() => undefined);
           });
         return undefined;
       }
 
-      handle(message).then(sendResponse);
+      void handle(message)
+        .then(({ doc, ...rest }) => (doc ? { ...rest, packed: pack(doc) } : rest))
+        .catch((error) => toFailure(error))
+        .then(sendResponse);
       return true; // respuesta asincrona
     });
   }

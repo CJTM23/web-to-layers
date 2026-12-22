@@ -7,10 +7,11 @@
  */
 
 import { imageType } from './image-type';
-import { CodedError, toFailure, warn, type Failure, type IRDocument } from '@h2f/ir';
-import { composeViewports, type ViewportCapture } from './compose';
+import { CodedError, toFailure, warn, type Asset, type Failure, type IRDocument } from '@h2f/ir';
+import { composeViewports, shareAssets, type ViewportCapture } from './compose';
 import { Emulator, type Theme } from './emulation';
 import { countFrameSlots, stitchFrames, type FrameCapture } from './stitch';
+import { pack, partOf, unpack, type Packed, type PartRequest } from './transfer';
 import { restoreWindow, setViewportWidth, type WindowBounds } from './viewport';
 
 interface FetchAssetMessage {
@@ -51,12 +52,12 @@ interface FrameCaptureMessage {
   type: 'h2f:frame-capture';
   captureId: string;
   url: string;
-  doc: IRDocument;
+  packed: Packed;
 }
 
 interface CapturedMessage {
   type: 'h2f:captured';
-  doc: { stats?: { nodes?: number } };
+  packed: Packed;
 }
 
 type Message =
@@ -68,6 +69,7 @@ type Message =
   | FrameCaptureMessage
   | LastDocMessage
   | { type: 'h2f:forget' }
+  | PartRequest
   | PickDoneMessage;
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -141,10 +143,10 @@ async function ensureScript(tabId: number) {
 /* ------------------------------------------------------------------ */
 
 /** Lo que van mandando los marcos hijos mientras dura una captura. */
-const framesInFlight = new Map<string, FrameCapture[]>();
+const framesInFlight = new Map<string, Array<Promise<FrameCapture | null>>>();
 
 /** Un content script solo entrega lo suyo; mandar es cosa del popup. */
-const POPUP_ONLY = new Set(['h2f:ensure-script', 'h2f:capture-tab', 'h2f:last-doc', 'h2f:forget']);
+const POPUP_ONLY = new Set(['h2f:ensure-script', 'h2f:capture-tab', 'h2f:last-doc', 'h2f:forget', 'h2f:part']);
 
 /**
  * Un content script comparte proceso con la pagina. Si alguien toma ese
@@ -158,6 +160,11 @@ function isOwnPage(sender: chrome.runtime.MessageSender): boolean {
 void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => undefined);
 
 const FRAME_GRACE_MS = 2500;
+
+/** Pide a un marco concreto lo que le falte por mandar de su captura. */
+function collect(packed: Packed, tabId: number, frameId = 0): Promise<IRDocument | undefined> {
+  return unpack(packed, (request) => chrome.tabs.sendMessage(tabId, request, { frameId }));
+}
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -180,25 +187,24 @@ async function captureTab(message: CaptureTabMessage) {
       target: 'page',
       options: message.options,
       captureId,
-    })) as { ok: boolean; doc?: IRDocument; code?: string; error?: string };
+    })) as { ok: boolean; packed?: Packed; code?: string; error?: string };
 
-    if (!response?.ok || !response.doc) {
-      return toFailure(response ?? 'No answer from the page.', 'E104');
-    }
+    const doc = response?.ok && response.packed ? await collect(response.packed, message.tabId) : undefined;
+    if (!doc) return toFailure(response ?? 'No answer from the page.', 'E104');
 
-    const expected = countFrameSlots(response.doc);
+    const expected = countFrameSlots(doc);
     if (expected > 0) {
       const deadline = Date.now() + FRAME_GRACE_MS;
       while ((framesInFlight.get(captureId)?.length ?? 0) < expected && Date.now() < deadline) {
         await wait(100);
       }
-      const collected = framesInFlight.get(captureId) ?? [];
-      const missing = stitchFrames(response.doc, collected);
+      const collected = await Promise.all(framesInFlight.get(captureId) ?? []);
+      const missing = stitchFrames(doc, collected.filter((frame) => frame !== null));
       if (missing > 0) {
-        for (let i = 0; i < missing; i++) response.doc.warnings.push(warn('W211', ''));
+        for (let i = 0; i < missing; i++) doc.warnings.push(warn('W211', ''));
       }
     }
-    return { ok: true, doc: response.doc };
+    return { ok: true, doc };
   } catch (error) {
     return toFailure(error, 'E104');
   } finally {
@@ -274,6 +280,7 @@ async function captureViewports(message: CaptureTabMessage) {
   };
 
   const captures: ViewportCapture[] = [];
+  const shared = new Map<string, Asset>();
   try {
     for (const theme of themes) {
       if (theme !== 'browser' && !emulating) continue;
@@ -310,6 +317,7 @@ async function captureViewports(message: CaptureTabMessage) {
         const result = await captureTab(message);
         if (!result.ok || !('doc' in result) || !result.doc) return result;
         done.add(real);
+        shareAssets(result.doc, shared);
         captures.push({ width: real, theme, doc: result.doc });
       }
     }
@@ -391,17 +399,26 @@ async function remember(doc: IRDocument, extra: Record<string, unknown> = {}): P
  * vuelve a abrir el popup, que si lo tiene y ademas es donde el usuario espera
  * ver la confirmacion.
  */
-async function storeCapture(message: CapturedMessage) {
-  const doc = message.doc as unknown as IRDocument;
+async function storeCapture(doc: IRDocument) {
   const kept = await remember(doc, { pendingCopy: true });
   // El badge queda como aviso de reserva: si el popup no se puede abrir solo
   // —Chrome no siempre deja—, es lo unico que dice que la captura termino.
-  const badge = String(message.doc?.stats?.nodes ?? '');
+  const badge = String(doc.stats?.nodes ?? '');
   await chrome.action.setBadgeText({ text: badge.slice(0, 4) });
   await chrome.action.setBadgeBackgroundColor({ color: '#4f2fea' });
   setTimeout(() => void chrome.action.setBadgeText({ text: '' }), 15_000);
   await reopenPopup();
   return { ok: true, kept };
+}
+
+async function receivePick(packed: Packed, tabId: number, frameId?: number) {
+  try {
+    const doc = await collect(packed, tabId, frameId);
+    if (!doc) throw new Error('The capture did not arrive.');
+    return await storeCapture(doc);
+  } catch (error) {
+    return storeFailure(toFailure(error));
+  }
 }
 
 /**
@@ -447,6 +464,10 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
     lastCapture = null;
     return undefined;
   }
+  if (message?.type === 'h2f:part') {
+    sendResponse(partOf(message));
+    return undefined;
+  }
   if (message?.type === 'h2f:fetch-asset') {
     return reply(fetchAsset(message), sendResponse);
   }
@@ -454,7 +475,12 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
     return reply(ensureScript(message.tabId), sendResponse);
   }
   if (message?.type === 'h2f:capture-tab') {
-    return reply(captureViewports(message), sendResponse);
+    return reply(
+      captureViewports(message).then((result) =>
+        'doc' in result && result.doc ? { ok: true, packed: pack(result.doc) } : result,
+      ),
+      sendResponse,
+    );
   }
   if (message?.type === 'h2f:pick-done') {
     // Un marco se llevo el clic: los demas siguen resaltando hasta que se les
@@ -466,18 +492,31 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
     return undefined;
   }
   if (message?.type === 'h2f:frame-capture') {
-    framesInFlight.get(message.captureId)?.push({ url: message.url, doc: message.doc });
+    const tabId = _sender.tab?.id;
+    if (tabId === undefined) return undefined;
+    // Se apunta ya, aunque falten trozos: el plazo de espera es para saber
+    // cuantos marcos contestan, no para lo que tarde en llegar cada uno.
+    framesInFlight.get(message.captureId)?.push(
+      collect(message.packed, tabId, _sender.frameId)
+        .then((doc) => (doc ? { url: message.url, doc } : null))
+        .catch(() => null),
+    );
     return undefined;
   }
   if (message?.type === 'h2f:captured') {
-    return reply(storeCapture(message), sendResponse);
+    const tabId = _sender.tab?.id;
+    if (tabId === undefined) return undefined;
+    return reply(
+      receivePick(message.packed, tabId, _sender.frameId),
+      sendResponse,
+    );
   }
   if (message?.type === 'h2f:failed') {
     return reply(storeFailure(message.failure), sendResponse);
   }
   if (message?.type === 'h2f:last-doc') {
     // Ultimo recurso del popup cuando el disco no pudo con la captura.
-    sendResponse({ ok: Boolean(lastCapture), doc: lastCapture ?? undefined });
+    sendResponse({ ok: Boolean(lastCapture), packed: lastCapture ? pack(lastCapture) : undefined });
     return undefined;
   }
   return undefined;
@@ -519,5 +558,5 @@ chrome.commands?.onCommand.addListener(async (command) => {
     return;
   }
   // Queda guardada y pendiente de copiar; el popup se abre solo y lo remata.
-  await storeCapture({ type: 'h2f:captured', doc: response.doc });
+  await storeCapture(response.doc);
 });

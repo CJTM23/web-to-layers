@@ -14,6 +14,16 @@ function prefixTree(node, prefix, assets) {
   }
   for (const child of node.children) prefixTree(child, prefix, assets);
 }
+function shareAssets(doc, seen) {
+  for (const [id, asset] of Object.entries(doc.assets)) {
+    const content = asset.data ?? asset.svg;
+    if (!content) continue;
+    const key = [asset.kind, asset.mime, asset.width, asset.height, content].join("|");
+    const same = seen.get(key);
+    if (same) doc.assets[id] = same;
+    else seen.set(key, asset);
+  }
+}
 function emptyLayout() {
   return {
     mode: "NONE",
@@ -64,11 +74,15 @@ function composeViewports(captures) {
     const tallest = captures.filter((capture) => (capture.theme ?? "browser") === row).reduce((max, capture) => Math.max(max, capture.doc.root.rect.height), 1);
     top += tallest + GAP;
   }
+  const shared = /* @__PURE__ */ new Map();
+  const placed = /* @__PURE__ */ new Map();
   captures.forEach((capture, index) => {
+    shareAssets(capture.doc, shared);
     const prefix = `v${index}:`;
     const map = /* @__PURE__ */ new Map();
     for (const [id, asset] of Object.entries(capture.doc.assets)) {
-      const renamed = `${prefix}${id}`;
+      const renamed = placed.get(asset) ?? `${prefix}${id}`;
+      placed.set(asset, renamed);
       map.set(id, renamed);
       assets[renamed] = asset;
     }
@@ -120,5 +134,6 @@ function composeViewports(captures) {
 }
 export {
   composeViewports,
-  prefixTree
+  prefixTree,
+  shareAssets
 };

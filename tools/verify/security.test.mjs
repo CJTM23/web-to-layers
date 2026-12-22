@@ -162,3 +162,31 @@ test('la tipografia de la marca llega entera a cada pantalla', async () => {
   assert.match(html, /@font-face \{ font-family: "Funnel Sans";[^}]*url\("data:font\/woff2;base64,/);
   assert.ok(!html.includes('url("@font")'));
 });
+
+test('una captura grande viaja por trozos y llega identica', async () => {
+  const { pack, partOf, unpack } = await load('transfer.ts');
+  const doc = { stats: { nodes: 1 }, title: 'ñ 🪁'.repeat(5000), assets: { a: { data: 'A'.repeat(20 * 1024 * 1024) } } };
+  const packed = pack(doc);
+  assert.equal(packed.doc, undefined);
+  assert.ok(packed.parts > 1);
+  const pass = async (request) => JSON.parse(JSON.stringify(partOf(request)));
+  assert.deepEqual(await unpack(packed, pass), doc);
+  assert.equal(partOf({ type: 'h2f:part', key: packed.key, index: 0 }), null, 'entregada, se suelta');
+  await assert.rejects(unpack(packed, pass), 'si falta un trozo no se da por buena');
+  const small = { stats: { nodes: 1 }, assets: {} };
+  assert.equal(pack(small).doc, small);
+});
+
+test('la misma imagen en varias mesas se guarda una vez', async () => {
+  const { composeViewports } = await load('compose.ts');
+  const capture = (width, own) => {
+    const node = (id, assetId) => ({ id, assetId, rect: { x: 0, y: 0, width, height: 10 }, layout: {}, style: { fills: [{ type: 'IMAGE', assetId }] }, children: [] });
+    const page = node('n1', 'img_1');
+    page.children = [node('n2', 'img_2')];
+    return { width, doc: { source: {}, root: page, fonts: [], warnings: [], stats: { nodes: 2, texts: 0, images: 2, skipped: 0, durationMs: 0 }, assets: { img_1: { id: 'img_1', kind: 'image', data: 'same' }, img_2: { id: 'img_2', kind: 'image', data: own } } } };
+  };
+  const doc = composeViewports([capture(1440, 'big'), capture(480, 'small')]);
+  assert.equal(Object.keys(doc.assets).length, 3);
+  const data = doc.root.children.map((board) => [board, ...board.children].map((n) => [doc.assets[n.assetId].data, doc.assets[n.style.fills[0].assetId].data]));
+  assert.deepEqual(data, [[['same', 'same'], ['big', 'big']], [['same', 'same'], ['small', 'small']]]);
+});

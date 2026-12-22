@@ -31,6 +31,7 @@ Only one notice shows at a time. An error replaces a warning and a warning repla
 | `E201` | There is nothing visible to capture here | The element is empty or hidden. Pick a larger one, or capture the whole page. |
 | `E202` | That element is no longer on the page | Pick it again. |
 | `E203` | None of the widths could be captured | Capture the current width on its own, then add the others one at a time. |
+| `E204` | This capture is too large | Choose fewer widths or themes, or capture one section with Pick element. |
 | `W210` | images were skipped | The site did not let them be downloaded. Their space is kept in the layout. |
 | `W211` | embedded frames are missing | They did not answer in time, or the site isolates them. |
 | `W212` | transforms were simplified | Figma has no skew or 3D here, so only the position was kept. |
