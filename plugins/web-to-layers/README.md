@@ -20,6 +20,7 @@ The plugin adds one skill. It opens a page or a local HTML file in a headless br
 ## What you need
 
 - Node 18 or later, and Playwright with Chromium. If Playwright is missing, the skill tells you before installing it.
+- On macOS, an agent that runs commands in a sandbox, such as Codex, cannot start Chrome inside it. Approve the capture command when the agent asks to run it outside the sandbox.
 - To get the Figma file directly, the official Figma connector. To import by hand, the Web to Layers plugin for Figma. Install steps are in the [main repository](https://github.com/cjtm23/web-to-layers).
 
 ## What it runs, and what it connects to

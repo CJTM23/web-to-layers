@@ -29,6 +29,8 @@ Defaults are one board at 1440 in light mode. Ask for more widths or themes only
 
 A local file works the same way: `node scripts/capture.mjs ./landing.html`. For an app that needs a server, start it and pass its localhost URL.
 
+If the script says that the macOS sandbox stopped Chromium, the browser is fine and the limit is the sandbox your own commands run in. Ask the person to approve running that same command outside it, through your normal approval step, and explain that Chrome cannot start inside. Do not reinstall Chromium, and do not add `--no-sandbox`: that flag is about Chromium's own sandbox and changes nothing here. If they would rather not, suggest the Web to Layers extension in their own Chrome.
+
 If the script reports that Playwright is missing, say what you are about to install, then run the command that it prints.
 
 ## Check before handing over

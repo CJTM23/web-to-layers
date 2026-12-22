@@ -69,15 +69,28 @@ const { chromium } = await loadPlaywright();
 // Playwright turns the Chromium sandbox off unless told otherwise, and the page may be hostile.
 let browser;
 let noSandbox = false;
+let blocked = false;
+let reason = '';
 for (const launch of [{}, { channel: 'chrome' }, { channel: 'chromium' }]) {
   try { browser = await chromium.launch({ ...launch, chromiumSandbox: sandbox }); break; } catch (error) {
-    noSandbox ||= /no usable sandbox|without --no-sandbox|sandbox_host|setuid sandbox|zygote_host/i.test(String(error?.message));
+    const message = String(error?.message);
+    // The agent's own macOS sandbox refuses the Mach port that every Chromium registers at start-up.
+    blocked ||= /bootstrap_check_in|MachPortRendezvous/i.test(message)
+      || (process.platform === 'darwin' && /SIGABRT|SIGTRAP|\bEPERM\b|operation not permitted/i.test(message));
+    if (!/executable doesn't exist|is not found at/i.test(message)) reason ||= message.split('\n')[0].slice(0, 200);
+    noSandbox ||= /no usable sandbox|without --no-sandbox|sandbox_host|setuid sandbox|zygote_host/i.test(message);
   }
+}
+if (!browser && blocked) {
+  fail('Chromium is installed, but the macOS sandbox around this agent stopped it at start-up. '
+    + 'Run this same command again outside the agent sandbox, with the approval of the person. '
+    + 'Reinstalling Chromium or adding --no-sandbox does not help.');
 }
 if (!browser && noSandbox) {
   fail('Chromium cannot start its sandbox here, which is usual as root or inside a container. '
     + 'Run it as a normal user, or add --no-sandbox only for a page you wrote or trust.');
 }
+if (!browser && reason) fail(`Chromium is installed but did not start: ${reason}`);
 if (!browser) fail('no Chromium found. Run: npx playwright install chromium');
 
 /** Text the page chose, cut down to what a name needs: the summary is read by an agent. */
