@@ -1,0 +1,26 @@
+{
+  "name": "web-to-layers",
+  "version": "1.0.0",
+  "description": "Capture any web page or HTML file as editable Figma layers.",
+  "author": { "name": "Christian Torres", "url": "https://github.com/cjtm23" },
+  "homepage": "https://webtolayers.com/",
+  "repository": "https://github.com/cjtm23/web-to-layers",
+  "license": "GPL-3.0-or-later",
+  "keywords": ["figma", "html", "design", "auto-layout", "web-capture"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Web to Layers",
+    "shortDescription": "Web pages as Figma layers",
+    "longDescription": "Turns a rendered web page or a local HTML file into a capture that the free Web to Layers plugin rebuilds in Figma as editable layers: auto layout, live text, vectors, components and styles. It can capture several widths and light and dark themes in one file. The capture runs on your machine and is not sent to any server.",
+    "developerName": "Christian Torres",
+    "category": "Design",
+    "capabilities": ["Capture a web page for Figma", "Capture responsive widths and themes", "Write HTML that imports cleanly"],
+    "websiteURL": "https://webtolayers.com/",
+    "supportURL": "https://github.com/cjtm23/web-to-layers/issues",
+    "privacyPolicyURL": "https://github.com/cjtm23/web-to-layers/blob/main/PRIVACY.md",
+    "defaultPrompt": ["Capture my landing page for Figma at desktop and mobile widths.", "Turn this HTML file into editable Figma layers.", "Build a pricing page that imports cleanly into Figma."],
+    "brandColor": "#4F2FEA",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  }
+}

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Demo · HTML a Figma</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: #16161a;
+        background: #f6f7f9;
+      }
+      .page { max-width: 960px; margin: 0 auto; padding: 40px 24px 64px; }
+
+      /* Cabecera: flex horizontal con space-between */
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        background: #ffffff;
+        border: 1px solid #e6e7ec;
+        border-radius: 14px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 8px 24px rgba(16, 24, 40, 0.05);
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; }
+      .brand .mark {
+        width: 28px; height: 28px; border-radius: 8px;
+        background: linear-gradient(135deg, #0d99ff 0%, #7b61ff 100%);
+      }
+      nav { display: flex; gap: 22px; color: #5b5b66; font-size: 14px; }
+      nav a { color: inherit; text-decoration: none; }
+      nav a.active { color: #0d99ff; font-weight: 600; }
+
+      /* Hero: degradado, radios, texto con formato en linea */
+      .hero {
+        margin-top: 28px;
+        padding: 48px 40px;
+        border-radius: 20px;
+        background: radial-gradient(ellipse at 20% 0%, #dbeafe 0%, #f6f7f9 60%);
+        border: 1px solid #e6e7ec;
+      }
+      .hero h1 { margin: 0 0 12px; font-size: 40px; line-height: 1.15; letter-spacing: -0.02em; }
+      .hero p { margin: 0 0 24px; max-width: 52ch; color: #4a4a55; font-size: 17px; line-height: 1.6; }
+      .hero em { font-style: normal; background: #fff3bf; padding: 0 4px; border-radius: 3px; }
+      .cta { display: flex; gap: 12px; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 11px 20px; border-radius: 10px;
+        font-weight: 600; font-size: 15px; text-decoration: none;
+        border: 1px solid transparent;
+      }
+      .btn.primary { background: #0d99ff; color: #fff; box-shadow: 0 2px 6px rgba(13,153,255,.35); }
+      .btn.ghost { background: #fff; color: #16161a; border-color: #d9dae0; }
+
+      /* Rejilla de tarjetas repetidas -> deberian salir como componente */
+      .grid {
+        margin-top: 36px;
+        display: flex;
+        gap: 16px;
+      }
+      .card {
+        flex: 1;
+        background: #fff;
+        border: 1px solid #e6e7ec;
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card .icon {
+        width: 36px; height: 36px; border-radius: 10px;
+        background: #eef6ff; color: #0d99ff;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700;
+      }
+      .card h3 { margin: 0; font-size: 16px; }
+      .card p { margin: 0; font-size: 14px; line-height: 1.55; color: #64646f; }
+      .card .tag {
+        align-self: flex-start;
+        font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+        color: #0d7a3f; background: #e7f7ee;
+        padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      }
+
+      /* Lista con marcadores y borde de un solo lado */
+      .notes {
+        margin-top: 36px; background: #fff; border-radius: 14px;
+        border: 1px solid #e6e7ec; overflow: hidden;
+      }
+      .notes h2 { margin: 0; padding: 16px 20px; font-size: 15px; border-bottom: 1px solid #eeeef2; }
+      .notes ul { margin: 0; padding: 14px 20px 18px 38px; color: #4a4a55; font-size: 14px; line-height: 1.8; }
+
+      /* Elementos rotados y con opacidad */
+      .badge {
+        position: absolute; top: -10px; right: -10px;
+        transform: rotate(-8deg);
+        background: #ff4d4f; color: #fff;
+        font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px;
+      }
+      .relative { position: relative; }
+
+      .shot {
+        display: block; width: 240px; height: 120px;
+        margin-top: 28px; border-radius: 12px;
+        border: 1px solid #d9dae0; object-fit: cover;
+      }
+
+      footer {
+        margin-top: 40px; padding-top: 18px;
+        border-top: 1px solid #e0e1e6;
+        display: flex; justify-content: space-between;
+        color: #86868f; font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <div class="brand"><span class="mark"></span> Acme Studio</div>
+        <nav>
+          <a href="#" class="active">Producto</a>
+          <a href="#">Precios</a>
+          <a href="#">Documentacion</a>
+        </nav>
+      </header>
+
+      <section class="hero relative">
+        <span class="badge">Nuevo</span>
+        <h1>Del navegador a Figma<br />sin rehacer el diseno</h1>
+        <p>
+          Captura cualquier pantalla ya renderizada y recuperala en Figma con
+          <strong>auto-layout</strong>, <em>estilos reales</em> y texto que puedes
+          seguir <a href="#">editando</a>.
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="#">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            Probar ahora
+          </a>
+          <a class="btn ghost" href="#">Ver como funciona</a>
+        </div>
+        <img
+          class="shot"
+          alt="Captura de ejemplo"
+          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAIAAAAt/+nTAAAAPElEQVR4nO3NMQ0AMAzAsPIn3dHoJdmQLQR5c84CkO8dwF8YRmMYjWE0htEYRmMYjWE0htEYRmMYjWE0F5FwAyE0lD1sAAAAAElFTkSuQmCC"
+        />
+      </section>
+
+      <div class="grid">
+        <article class="card">
+          <div class="icon">A</div>
+          <span class="tag">Layout</span>
+          <h3>Auto-layout real</h3>
+          <p>Los contenedores flex y las columnas limpias se convierten en auto-layout, no en capas sueltas.</p>
+        </article>
+        <article class="card">
+          <div class="icon">B</div>
+          <span class="tag">Texto</span>
+          <h3>Tipografia intacta</h3>
+          <p>Pesos, interlineado y tramos en negrita o enlace se conservan dentro de un solo nodo de texto.</p>
+        </article>
+        <article class="card">
+          <div class="icon">C</div>
+          <span class="tag">Sistema</span>
+          <h3>Componentes</h3>
+          <p>Lo que se repite en la pagina llega a Figma como un componente con sus instancias.</p>
+        </article>
+      </div>
+
+      <div class="notes">
+        <h2>Detalles que se conservan</h2>
+        <ul>
+          <li>Sombras, degradados y radios por esquina</li>
+          <li>Bordes de un solo lado y trazos discontinuos</li>
+          <li>Recorte por overflow y elementos rotados</li>
+        </ul>
+      </div>
+
+      <footer>
+        <span>Demo local</span>
+        <span>html-to-figma</span>
+      </footer>
+    </div>
+  </body>
+</html>

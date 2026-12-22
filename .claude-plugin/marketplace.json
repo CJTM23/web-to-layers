@@ -1,0 +1,8 @@
+{
+  "name": "web-to-layers",
+  "owner": { "name": "Christian Torres" },
+  "description": "Web to Layers: web pages as editable Figma layers.",
+  "plugins": [
+    { "name": "web-to-layers", "source": "./plugins/web-to-layers", "description": "Capture any web page or HTML file as editable Figma layers." }
+  ]
+}

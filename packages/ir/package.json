@@ -1,0 +1,13 @@
+{
+  "name": "@h2f/ir",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Representacion intermedia (IR) compartida entre la extension de Chrome y el plugin de Figma.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "license": "GPL-3.0-or-later"
+}

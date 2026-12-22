@@ -1,0 +1,149 @@
+/*
+ * Lo comun a la extension y al plugin. El build lo mete dentro de cada HTML.
+ *
+ * Una sola familia, Funnel Sans, en cuatro tamanos (11, 12, 13 y 16) y tres
+ * pesos (400, 550 y 700). Los datos usan sus cifras tabulares en vez de una
+ * monoespaciada aparte.
+ */
+@font-face { font-family: "Funnel Sans"; font-weight: 300 800; src: url("@font") format("woff2"); }
+
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --surface: #f5f5f8; --surface-2: #ebebf0; --line: #dcdce4; --edge: #8d8aa0;
+  --fg: #16132b; --muted: #5c5a6e;
+  --accent: #4f2fea; --accent-hover: #3f22c4; --accent-fg: #ffffff; --accent-soft: #ece9ff;
+  --sun: #ffc629;
+  --ok: #08734a; --ok-soft: #ddf5e9;
+  --warn: #8a4b00; --warn-soft: #fff0cc;
+  --err: #be1e37; --err-soft: #ffe8eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17161f; --surface: #22202d; --surface-2: #2e2b3c; --line: #3a374a; --edge: #7a778c;
+    --fg: #f3f2f8; --muted: #a8a5b8;
+    --accent: #a796ff; --accent-hover: #b3a8ff; --accent-fg: #16132b; --accent-soft: #2c2650;
+    --ok: #4ade9c; --ok-soft: #12322a;
+    --warn: #ffc25c; --warn-soft: #3a2a10;
+    --err: #ff8a96; --err-soft: #421c24;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, button, input, textarea { font-family: "Funnel Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+body {
+  margin: 0; padding: 16px;
+  background: var(--bg); color: var(--fg);
+  font-size: 13px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, p { margin: 0; }
+h1 { font-size: 16px; font-weight: 700; line-height: 1.25; }
+h2 { font-size: 13px; font-weight: 700; }
+b { font-weight: 700; }
+svg { flex: 0 0 auto; display: block; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.label { display: block; font-size: 12px; font-weight: 550; color: var(--fg); }
+.sub { font-size: 12px; color: var(--muted); }
+
+button {
+  appearance: none;
+  min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--fg);
+  font-size: 13px; font-weight: 550; line-height: 1.2;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms, color 120ms;
+}
+button:hover:not(:disabled) { background: var(--surface); border-color: var(--edge); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-fg); }
+.row { display: flex; gap: 8px; }
+.row > button { flex: 1; }
+
+/* ---- primera vez ---- */
+#intro { margin-bottom: 14px; padding: 14px; border-radius: 12px; background: var(--accent-soft); }
+.steps { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
+.step { display: flex; gap: 10px; font-size: 12px; }
+.step i {
+  flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-fg);
+  font-size: 11px; font-style: normal; font-weight: 700; line-height: 20px; text-align: center;
+}
+body[data-seen="1"] #intro { display: none; }
+
+/* ---- avisos ---- */
+.notice { display: flex; gap: 10px; margin-top: 12px; padding: 12px; border-radius: 12px; }
+.notice.error { background: var(--err-soft); --tone: var(--err); }
+.notice.warning { background: var(--warn-soft); --tone: var(--warn); }
+.notice.info { background: var(--surface); --tone: var(--accent); }
+.notice.error, .notice.warning { color: var(--fg); }
+.notice.success { background: var(--ok-soft); --tone: var(--ok); }
+.notice > svg { color: var(--tone); }
+.notice-body { flex: 1; min-width: 0; }
+.notice-title { display: block; line-height: 20px; }
+.notice-help { margin-top: 2px; font-size: 12px; color: var(--fg); }
+.notice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.notice-actions button { min-height: 32px; font-size: 12px; border-color: transparent; }
+.notice-actions button.strong { background: var(--tone); color: var(--bg); }
+.notice-actions button.strong:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
+.notice-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 11px; }
+.code { font-size: 11px; font-weight: 550; color: var(--muted); }
+.notice .code { color: var(--tone); }
+button.link { min-height: 0; padding: 0; border: 0; background: none; color: var(--fg); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
+button.link:hover:not(:disabled) { background: none; color: var(--tone, var(--accent)); }
+
+/* ---- hallazgos ---- */
+.finding { margin: 0; border-top: 1px solid var(--line); font-size: 12px; }
+.finding summary { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none; }
+.finding summary::-webkit-details-marker { display: none; }
+.finding summary > svg:first-child { color: var(--warn); }
+.finding.info summary > svg:first-child { color: var(--accent); }
+.finding summary > svg:last-child { color: var(--muted); transition: transform 120ms; }
+.finding[open] summary > svg:last-child { transform: rotate(180deg); }
+.finding-title { flex: 1; font-weight: 550; }
+.finding p { padding: 0 0 8px 24px; color: var(--muted); }
+.finding ul { margin: 0; padding: 0 0 10px 40px; color: var(--muted); overflow-wrap: anywhere; }
+
+/* ---- cifras ---- */
+.stats { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.stats:empty { display: none; }
+.stat { display: flex; flex-direction: column; min-width: 0; }
+.stat .v { font-size: 16px; font-weight: 700; line-height: 1.2; }
+.stat .u { margin-left: 2px; font-size: 12px; font-weight: 550; color: var(--muted); }
+.stat .k { font-size: 11px; color: var(--muted); }
+.stat.wide { flex-basis: 100%; }
+
+/* ---- estado y opciones ---- */
+#status { margin-top: 10px; font-size: 12px; color: var(--muted); }
+#status:empty { display: none; }
+#status.ok { color: var(--ok); }
+#options { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--line); }
+#options > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; font-weight: 550; cursor: pointer; list-style: none; }
+#options > summary::-webkit-details-marker { display: none; }
+#options > summary span { flex: 1; }
+#options > summary svg { color: var(--muted); }
+#options[open] > summary svg:last-child { transform: rotate(180deg); }
+label.check { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
+input[type="checkbox"] {
+  appearance: none; display: grid; place-content: center; flex: 0 0 auto;
+  width: 16px; height: 16px; margin: 0;
+  border: 1px solid var(--edge); border-radius: 4px; background: var(--bg); cursor: pointer;
+}
+input[type="checkbox"]::before {
+  content: ""; width: 9px; height: 5px; margin-top: -3px;
+  border: solid var(--accent-fg); border-width: 0 0 2px 2px; transform: rotate(-45deg); visibility: hidden;
+}
+input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+input[type="checkbox"]:checked::before { visibility: visible; }
+label.field { display: block; margin-top: 10px; font-size: 12px; font-weight: 550; }
+input[type="text"], input[type="number"] {
+  width: 100%; height: 34px; margin-top: 4px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
+  font-size: 13px; font-weight: 400;
+}
+input:hover, textarea:hover { border-color: var(--edge); }
+#build { margin-top: 12px; font-size: 11px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

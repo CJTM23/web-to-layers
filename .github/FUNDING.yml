@@ -1,0 +1,4 @@
+# Pone el botón de patrocinio en la cabecera del repositorio.
+# GitHub lo lee de la rama por defecto, así que no aparece hasta que esto
+# llegue a main.
+github: [CJTM23]

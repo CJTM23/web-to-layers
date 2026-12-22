@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Web to Layers</title>
+    <style>
+      /* @ui */
+
+      body { width: 360px; }
+      header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+      header h1 { flex: 1; white-space: nowrap; }
+      #host { min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      /* Las dos capturas son la interfaz entera: lo demas son ajustes o su resultado. */
+      button.action { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 84px; padding: 12px; text-align: left; }
+      button.action svg { margin-bottom: auto; }
+      .action-label { font-size: 13px; font-weight: 700; }
+      .action-key { font-size: 11px; font-weight: 400; opacity: 0.8; }
+      .action-key:empty { display: none; }
+
+      #intro { padding: 0 0 14px; overflow: hidden; background: var(--surface); }
+      #intro > :not(#intro-art) { margin-left: 14px; margin-right: 14px; }
+      #intro-art { margin-bottom: 14px; padding: 6px 40px; background: #4f2fea; }
+      #intro-art .art { width: 100%; height: auto; }
+      .intro-foot { display: flex; align-items: center; gap: 14px; }
+      .intro-foot .link, #guide { font-size: 12px; }
+
+      /* ---- resultado ---- */
+      #result { display: none; margin-top: 12px; }
+      #result.visible { display: block; }
+      body[data-state="ready"] #intro { display: none; }
+      #next { margin-top: 0; }
+      #next .notice-help { color: var(--fg); }
+      #result.pending #next { background: var(--surface); --tone: var(--accent); }
+      #result.told #next { display: none; }
+      .facts { padding: 14px 2px 12px; }
+      #warnings:empty { display: none; }
+      .handoff { display: flex; gap: 8px; }
+      .handoff button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+      /* ---- anchos y temas ---- */
+      #sizes { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+      .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+      .group { margin-top: 12px; }
+      #viewports, #themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+      #themes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .vp {
+        display: flex; align-items: center; gap: 8px;
+        height: 40px; padding: 0 6px 0 10px;
+        border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+        font-size: 13px; cursor: pointer;
+        transition: background 120ms, border-color 120ms;
+      }
+      #themes .vp { gap: 6px; padding: 0 6px 0 8px; }
+      .vp:hover { border-color: var(--edge); }
+      .vp:has(input[type="checkbox"]:checked) { background: var(--accent-soft); border-color: var(--accent); }
+      .vp svg { color: var(--muted); }
+      body[data-mobile="0"] .vp[data-mobile="1"] { opacity: 0.55; }
+      .vp-copy { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+      .vp-name { font-weight: 550; white-space: nowrap; }
+      .vp-meta { padding-right: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+      .vp input[type="number"] {
+        width: 48px; height: 28px; margin: 0; padding: 0 8px; border-color: transparent; border-radius: 6px;
+        background: var(--surface); font-size: 12px; text-align: right; appearance: textfield;
+      }
+      .vp input[type="number"]::-webkit-inner-spin-button { display: none; }
+      .vp:has(input[type="checkbox"]:checked) input[type="number"] { background: var(--bg); }
+      .note { margin-top: 10px; font-size: 12px; color: var(--muted); }
+      .note:empty { display: none; }
+
+      .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
+      .switch input { position: absolute; opacity: 0; pointer-events: none; }
+      .track { position: relative; width: 32px; height: 20px; border-radius: 10px; background: var(--edge); transition: background 120ms; }
+      .track::after {
+        content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%;
+        background: #ffffff; transition: transform 120ms;
+      }
+      .switch input:checked + .track { background: var(--accent); }
+      .switch input:checked + .track::after { transform: translateX(12px); background: var(--accent-fg); }
+      .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+    </style>
+  </head>
+  <body data-state="idle">
+    <header>
+      <!-- @mark -->
+      <h1>Web to Layers</h1>
+      <span id="host"></span>
+    </header>
+
+    <section id="intro">
+      <div id="intro-art"></div>
+      <h2>From this page to Figma</h2>
+      <div class="steps">
+        <div class="step"><i>1</i><span>Capture the page or one element. It goes straight to your clipboard.</span></div>
+        <div class="step"><i>2</i><span>Paste it into the Web to Layers plugin in Figma.</span></div>
+      </div>
+      <div class="intro-foot"><button id="intro-dismiss" class="primary">Got it</button><button id="open-guide" class="link">See the full guide</button></div>
+    </section>
+
+    <div class="row actions">
+      <button id="capture-page" class="primary action">
+        <i data-icon="capture" data-size="20"></i>
+        <span class="action-label">Capture page</span>
+        <span class="action-key" id="key-page"></span>
+      </button>
+      <button id="capture-pick" class="action">
+        <i data-icon="pick" data-size="20"></i>
+        <span class="action-label">Pick element</span>
+        <span class="action-key" id="key-pick"></span>
+      </button>
+    </div>
+
+    <!-- Un solo aviso a la vez, siempre aqui: justo debajo de lo que lo provoco. -->
+    <div id="notice" hidden></div>
+    <div id="status" role="status"></div>
+
+    <div id="result">
+      <div id="next" class="notice success">
+        <i data-icon="success" data-size="20"></i>
+        <div class="notice-body">
+          <b id="next-head" class="notice-title">Copied to your clipboard</b>
+          <p id="next-text" class="notice-help">Now paste it into the plugin in Figma.</p>
+        </div>
+      </div>
+      <div class="facts"><div class="stats" id="stats"></div></div>
+      <div id="warnings"></div>
+      <div class="handoff">
+        <button id="copy"><i data-icon="copy"></i>Copy again</button>
+        <button id="download"><i data-icon="file"></i>Save as a file</button>
+      </div>
+    </div>
+
+    <section id="sizes">
+      <div class="panel-head">
+        <div>
+          <h2>Widths and themes</h2>
+          <p class="sub">Each one becomes a board in Figma.</p>
+        </div>
+        <label class="switch">
+          <span>Mobile</span>
+          <input type="checkbox" id="opt-mobile" />
+          <span class="track" aria-hidden="true"></span>
+        </label>
+      </div>
+      <div class="group" id="viewports"></div>
+      <div class="group" id="themes"></div>
+      <p class="note" id="viewports-note"></p>
+    </section>
+
+    <details id="options">
+      <summary><i data-icon="options"></i><span>Capture options</span><i data-icon="chevron"></i></summary>
+      <label class="check"><input type="checkbox" id="opt-autoscroll" checked /> Scroll the page before capturing</label>
+      <label class="check"><input type="checkbox" id="opt-freeze" checked /> Freeze animations</label>
+      <label class="check"><input type="checkbox" id="opt-autolayout" checked /> Infer auto layout</label>
+      <label class="check"><input type="checkbox" id="opt-images" checked /> Embed images</label>
+      <label class="check"><input type="checkbox" id="opt-pseudo" checked /> Include ::before and ::after</label>
+      <label class="field">
+        Alignment tolerance, in pixels
+        <input type="number" id="opt-tolerance" min="0" max="24" step="1" value="4" />
+      </label>
+      <label class="field">
+        Selectors to ignore
+        <input type="text" id="opt-ignore" placeholder="#cookie-banner, .ads" />
+      </label>
+      <p id="build"></p>
+      <button id="guide" class="link">Open the guide</button>
+    </details>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

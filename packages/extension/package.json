@@ -1,0 +1,16 @@
+{
+  "name": "@h2f/extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extension de Chrome de Web to Layers: captura el DOM renderizado y lo serializa al IR.",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@h2f/ir": "*"
+  },
+  "license": "GPL-3.0-or-later"
+}

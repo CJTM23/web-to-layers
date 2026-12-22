@@ -1,0 +1,11 @@
+{
+  "name": "web-to-layers",
+  "displayName": "Web to Layers",
+  "version": "1.0.0",
+  "description": "Capture any web page or HTML file as editable Figma layers. Produces a capture file that the free Web to Layers plugin rebuilds with auto layout, live text, components and styles.",
+  "author": { "name": "Christian Torres", "url": "https://github.com/cjtm23" },
+  "homepage": "https://webtolayers.com/",
+  "repository": "https://github.com/cjtm23/web-to-layers",
+  "license": "GPL-3.0-or-later",
+  "keywords": ["figma", "html", "design", "auto-layout", "web-capture"]
+}

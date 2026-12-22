@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Start with Web to Layers</title>
+    <style>
+      /* @ui */
+
+      :root { color-scheme: light; --bg: #ffffff; --fg: #16132b; }
+      html, body { height: 100%; }
+      body { display: flex; flex-direction: column; min-height: 100%; padding: 0; background: var(--ground, #ffffff); color: var(--on, #16132b); font-size: 17px; line-height: 1.5; transition: background 240ms; }
+      a { color: inherit; }
+      header { display: flex; align-items: center; gap: 28px; min-height: 76px; padding: 0 max(4vw, 20px); font-size: 16px; }
+      .home { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 17px; font-weight: 700; text-decoration: none; }
+      .home svg { border-radius: 9px; }
+      [data-route="chrome"] .home svg { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+      header nav { display: flex; gap: 6px; }
+      header nav a { padding: 8px 14px; border-radius: 8px; font-weight: 550; text-decoration: none; }
+      header nav a[aria-current] { background: var(--on); color: var(--ground); }
+      :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+      [data-route="claude"] { --ground: #ffc629; --on: #16132b; --quiet: #4a3a08; --chip: #16132b; --chip-on: #ffffff; }
+      [data-route="chrome"] { --ground: #4f2fea; --on: #ffffff; --quiet: #e6e2fb; --chip: #ffffff; --chip-on: #16132b; }
+      [data-route="figma"] { --ground: #bfe4ff; --on: #16132b; --quiet: #2b4358; --chip: #16132b; --chip-on: #ffffff; }
+
+      /* ---- elegir ---- */
+      #choose { flex: 1; display: flex; flex-direction: column; }
+      #choose h1 { padding: clamp(20px, 4vw, 48px) max(4vw, 20px) clamp(24px, 3vw, 40px); font-size: clamp(36px, 5vw, 64px); line-height: 1.02; letter-spacing: -0.02em; }
+      .doors { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .door { display: flex; flex-direction: column; gap: 20px; padding: 32px max(2vw, 20px) 36px; background: var(--ground); color: var(--on); text-decoration: none; }
+      .door:first-child { padding-left: max(4vw, 20px); }
+      .door:last-child { padding-right: max(4vw, 20px); }
+      .door .art { width: 100%; height: auto; max-height: 340px; margin: auto; transition: transform 240ms; }
+      .door:hover .art { transform: translateY(-10px); }
+      .door b { display: block; font-size: 28px; line-height: 1.15; }
+      .door p { margin-top: 6px; max-width: 34ch; color: var(--quiet); }
+      .go { display: inline-flex; align-items: center; align-self: flex-start; min-height: 48px; padding: 0 20px; border-radius: 10px; background: var(--chip); color: var(--chip-on); font-size: 16px; font-weight: 700; }
+
+      /* ---- recorrer ---- */
+      #walk { flex: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px clamp(24px, 5vw, 80px); align-items: center; width: 100%; max-width: 1360px; margin: 0 auto; padding: 16px max(4vw, 20px) 48px; }
+      #walk h1 { font-size: clamp(36px, 4.4vw, 56px); line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; }
+      #walk .lead { margin-top: 14px; max-width: 38ch; font-size: 19px; color: var(--quiet); }
+      ol { list-style: none; margin: 28px 0 0; padding: 0; }
+      ol li { border-top: 1.5px solid color-mix(in srgb, var(--on) 28%, transparent); }
+      .pick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--on); font-size: 19px; font-weight: 700; text-align: left; }
+      .pick:hover:not(:disabled) { background: none; }
+      .pick i { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1.5px solid var(--on); border-radius: 50%; font-size: 15px; font-style: normal; }
+      li[data-on] .pick i { background: var(--on); color: var(--ground); }
+      .more { display: none; padding: 0 0 22px 44px; }
+      li[data-on] .more { display: block; }
+      .more p { max-width: 44ch; color: var(--quiet); }
+      .cmd { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px 8px 8px 16px; border-radius: 10px; background: #16132b; color: #ffffff; font-size: 15px; font-weight: 550; }
+      .cmd span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .cmd button { flex: none; min-width: 72px; min-height: 40px; border: 0; background: #ffffff; color: #16132b; font-size: 14px; font-weight: 700; }
+      .next { min-height: 48px; margin-top: 18px; padding: 0 20px; border: 0; border-radius: 10px; background: var(--chip); color: var(--chip-on); font-size: 16px; font-weight: 700; }
+      .next:hover:not(:disabled), .cmd button:hover:not(:disabled) { background: var(--chip); color: var(--chip-on); opacity: 0.88; }
+      .cmd button:hover:not(:disabled) { background: #ffffff; color: #16132b; }
+      #scene .art { width: 100%; height: auto; max-height: calc(100vh - 160px); }
+
+      @media (max-width: 860px) {
+        .doors { grid-template-columns: minmax(0, 1fr); }
+        .door, .door:first-child, .door:last-child { display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; gap: 12px; padding: 22px 20px; }
+        .door .art { order: 2; }
+        .door .go { grid-column: 1; }
+        #walk { grid-template-columns: minmax(0, 1fr); align-content: start; padding-top: 0; }
+        #scene { order: -1; max-width: 420px; }
+      }
+      @media (max-width: 520px) { header { gap: 8px; } .home span { display: none; } header nav a { padding: 8px 10px; } .more { padding-left: 0; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="home" href="#start"><!-- @mark --><span>Web to Layers</span></a>
+      <nav id="tabs" aria-label="Ways to start"></nav>
+    </header>
+    <main id="choose">
+      <h1>Where do you want to start?</h1>
+      <div class="doors" id="doors"></div>
+    </main>
+    <main id="walk" hidden>
+      <div>
+        <h1 id="title"></h1>
+        <p class="lead" id="lead"></p>
+        <ol id="steps"></ol>
+      </div>
+      <div id="scene"></div>
+    </main>
+    <script src="welcome.js"></script>
+  </body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      /* @ui */
+
+      /*
+       * Fondos, texto y bordes siguen los tokens de Figma para que el panel
+       * respete el tema del usuario. El acento y los avisos son nuestros.
+       */
+      :root {
+        --bg: var(--figma-color-bg, #ffffff);
+        --surface: var(--figma-color-bg-secondary, #f5f5f8);
+        --surface-2: var(--figma-color-bg-tertiary, #ebebf0);
+        --fg: var(--figma-color-text, #16132b);
+        --muted: var(--figma-color-text-secondary, #5c5a6e);
+        --line: var(--figma-color-border, #dcdce4);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: var(--figma-color-bg, #17161f);
+          --surface: var(--figma-color-bg-secondary, #22202d);
+          --surface-2: var(--figma-color-bg-tertiary, #2e2b3c);
+          --fg: var(--figma-color-text, #f3f2f8);
+          --muted: var(--figma-color-text-secondary, #a8a5b8);
+          --line: var(--figma-color-border, #3a374a);
+        }
+      }
+
+      /* La ventana de Figma ya pone nombre e icono: aqui solo va la tarea. */
+      header { margin-bottom: 14px; }
+      header p { margin-top: 2px; }
+
+      textarea {
+        display: block; width: 100%; height: 96px; margin-top: 6px; padding: 10px;
+        border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
+        font-size: 12px; line-height: 1.45; resize: vertical;
+      }
+      textarea::placeholder { color: var(--muted); }
+      body[data-state="blocked"] textarea { border-color: var(--err); }
+
+      #drop {
+        display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 12px;
+        border: 1px dashed var(--edge); border-radius: 8px;
+        font-size: 12px; color: var(--muted); cursor: pointer;
+        transition: border-color 120ms, background 120ms;
+      }
+      #drop b { display: block; font-size: 13px; color: var(--fg); }
+      #drop > svg { color: var(--accent); }
+      #drop:hover { background: var(--surface); }
+      #drop.hot { border-color: var(--accent); border-style: solid; background: var(--accent-soft); }
+      .actions { margin-top: 12px; }
+      #import { flex: 2; }
+
+      #bar { height: 6px; margin-top: 14px; border-radius: 3px; background: var(--surface-2); overflow: hidden; display: none; }
+      #bar.on { display: block; }
+      #bar > i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--accent); transition: width 140ms; }
+
+      #done { margin-top: 12px; }
+      #stats { margin-top: 14px; }
+      #warnings { margin-top: 12px; }
+      #warnings:empty { display: none; }
+      /* ---- primera vez: el recorrido ocupa el panel entero ---- */
+      #onboarding { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; overflow-y: auto; background: var(--bg); }
+      .onb-scene { flex: 1 1 0; min-height: 170px; display: flex; align-items: center; justify-content: center; padding: 8px 24px; background: #bfe4ff; }
+      [data-route="chrome"] > .onb-scene { background: #4f2fea; }
+      [data-route="claude"] > .onb-scene { background: #ffc629; }
+      .onb-scene .art { width: 100%; height: 100%; max-height: 270px; }
+      .onb-body { flex: none; padding: 20px 16px 16px; }
+      .onb-body h1 { font-size: 20px; }
+      .onb-text { margin-top: 6px; font-size: 13px; }
+      .onb-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+      button.onb-pick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left; line-height: 1.4; }
+      .onb-pick i { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: #4f2fea; color: #ffffff; }
+      .onb-pick[data-route="claude"] i { background: #ffc629; color: #16132b; }
+      .onb-pick b, .onb-pick .sub { display: block; font-weight: 700; }
+      .onb-pick .sub { font-weight: 400; }
+      .onb-code { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 8px 8px 12px; border-radius: 8px; background: #16132b; color: #ffffff; font-size: 12px; }
+      .onb-code span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .onb-code button { min-height: 30px; border: 0; font-size: 12px; background: #ffffff; color: #16132b; }
+      .onb-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+      .onb-foot button.link { font-size: 12px; }
+      .split { display: flex; gap: 8px; }
+      .split > label { flex: 1; }
+    </style>
+  </head>
+  <body data-state="idle">
+    <section id="onboarding" hidden></section>
+    <header>
+      <h1>Import a capture</h1>
+      <p class="sub">Bring in a page captured with the Chrome extension.</p>
+    </header>
+
+    <label class="label" for="paste">Paste the capture</label>
+    <textarea id="paste" placeholder="Paste here with Cmd V or Ctrl V"></textarea>
+
+    <div id="drop" role="button" tabindex="0" aria-label="Choose a .h2f.json file">
+      <i data-icon="file" data-size="20"></i>
+      <span><b>Or drop a .h2f.json file</b>Best for large captures.</span>
+      <input type="file" id="file" accept=".json,application/json" hidden />
+    </div>
+
+    <div class="row actions">
+      <button id="import" class="primary" disabled>Import</button>
+      <button id="clear">Clear</button>
+    </div>
+
+    <div id="notice" hidden></div>
+    <div id="bar"><i></i></div>
+    <div id="status" role="status"></div>
+    <div id="done" class="notice success" hidden>
+      <i data-icon="success" data-size="20"></i>
+      <div class="notice-body"><b id="done-head" class="notice-title"></b><p id="done-text" class="notice-help"></p></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div id="warnings"></div>
+
+    <details id="options">
+      <summary><i data-icon="options"></i><span>Import options</span><i data-icon="chevron"></i></summary>
+      <label class="check"><input type="checkbox" id="opt-viewport" /> Import only the visible part</label>
+      <label class="check"><input type="checkbox" id="opt-autolayout" checked /> Use auto layout</label>
+      <label class="check"><input type="checkbox" id="opt-components" checked /> Turn repeats into components</label>
+      <label class="check"><input type="checkbox" id="opt-styles" checked /> Create color and text styles</label>
+      <label class="check"><input type="checkbox" id="opt-images" checked /> Import images</label>
+      <div class="split">
+        <label class="field">
+          Minimum repeats
+          <input type="number" id="opt-repeats" min="2" max="20" value="2" />
+        </label>
+        <label class="field">
+          Uses before a style
+          <input type="number" id="opt-uses" min="2" max="50" value="3" />
+        </label>
+      </div>
+      <label class="field">
+        Fallback font
+        <input type="text" id="opt-font" value="Inter" />
+      </label>
+      <p id="build"></p>
+      <button id="guide" class="link">Show how it works</button>
+    </details>
+
+    <script src="ui.js"></script>
+  </body>
+</html>

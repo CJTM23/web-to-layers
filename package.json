@@ -1,0 +1,41 @@
+{
+  "name": "web-to-layers",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Web to Layers: extension de Chrome que captura el DOM y plugin de Figma que lo reconstruye como diseno editable (auto-layout, estilos y componentes).",
+  "workspaces": [
+    "packages/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "postinstall": "npm run build",
+    "build": "npm run build --workspace=@h2f/extension && npm run build --workspace=@h2f/figma-plugin",
+    "dev": "npm-run-all --parallel dev:ext dev:plugin",
+    "dev:ext": "npm run dev --workspace=@h2f/extension",
+    "dev:plugin": "npm run dev --workspace=@h2f/figma-plugin",
+    "verify": "npm run build --workspace=@h2f/figma-plugin && node tools/verify/run.mjs",
+    "test": "npm run typecheck && npm run verify",
+    "typecheck": "npm run typecheck --workspace=@h2f/extension && npm run typecheck --workspace=@h2f/figma-plugin",
+    "clean": "node -e \"const fs=require('fs');['packages/extension/dist','packages/figma-plugin/dist'].forEach(p=>fs.rmSync(p,{recursive:true,force:true}))\"",
+    "assets": "node tools/icons/icon.mjs",
+    "skill": "node tools/skill/build.mjs",
+    "errors": "node tools/errors.mjs"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.109.0",
+    "@types/chrome": "^0.0.287",
+    "esbuild": "^0.25.0",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.7.3"
+  },
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cjtm23/web-to-layers.git"
+  },
+  "homepage": "https://webtolayers.com/",
+  "bugs": {
+    "url": "https://github.com/cjtm23/web-to-layers/issues"
+  },
+  "author": "Christian Torres"
+}

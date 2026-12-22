@@ -1,0 +1,16 @@
+{
+  "name": "@h2f/figma-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Plugin de Figma de Web to Layers: reconstruye una captura del DOM como diseno editable.",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@h2f/ir": "*"
+  },
+  "license": "GPL-3.0-or-later"
+}
