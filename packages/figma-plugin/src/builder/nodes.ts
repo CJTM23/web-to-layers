@@ -11,6 +11,7 @@
  *      rotacion se define respecto al centro ya colocado.
  */
 
+import { breathe } from '../breathe';
 import { warn } from '@h2f/ir';
 import type {
   Effect as IREffect,
@@ -124,6 +125,7 @@ export class NodeBuilder {
   ): Promise<SceneNode | null> {
     this.processed++;
     if (this.processed % 40 === 0) this.onProgress(this.processed, this.total);
+    await breathe();
 
     const key = this.plan.keyOf.get(ir.id);
     if (key && !ignoreComponent) {

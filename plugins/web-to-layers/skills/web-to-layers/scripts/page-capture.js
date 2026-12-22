@@ -111,7 +111,7 @@
     },
     W302: {
       title: "This capture is large",
-      help: "Save it as a file and drop it on the plugin. Pasting it would freeze the panel.",
+      help: "You can paste it, but saving it as a file and dropping it on the plugin is faster.",
       actions: ["save"]
     },
     N303: { title: "This capture will not be kept", help: "It is too large to store. Paste it or save it before you close Chrome." },

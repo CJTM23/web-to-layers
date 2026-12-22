@@ -7,6 +7,7 @@
  */
 
 import type { Asset } from '@h2f/ir';
+import { breathe } from '../breathe';
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -46,10 +47,18 @@ export class ImageBank {
   readonly failures: string[] = [];
 
   /** Crea las imagenes de Figma para todos los assets rasterizados. */
-  load(assets: Record<string, Asset>, enabled: boolean): { created: number } {
+  async load(
+    assets: Record<string, Asset>,
+    enabled: boolean,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<{ created: number }> {
     if (!enabled) return { created: 0 };
     let created = 0;
-    for (const [key, asset] of Object.entries(assets)) {
+    let seen = 0;
+    const entries = Object.entries(assets);
+    for (const [key, asset] of entries) {
+      onProgress?.(seen++, entries.length);
+      await breathe();
       if (asset.kind !== 'image' || !asset.data) continue;
       // Figma solo crea imagenes PNG, JPEG y GIF. La extension ya reconvierte
       // WebP y AVIF, asi que llegar aqui con otro formato significa que la

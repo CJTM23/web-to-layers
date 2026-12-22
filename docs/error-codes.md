@@ -46,7 +46,7 @@ Only one notice shows at a time. An error replaces a warning and a warning repla
 | Code | What the person sees | What to do |
 |---|---|---|
 | `W301` | Captured, but not copied | Chrome did not allow the clipboard. Copy it again, or save it as a file. |
-| `W302` | This capture is large | Save it as a file and drop it on the plugin. Pasting it would freeze the panel. |
+| `W302` | This capture is large | You can paste it, but saving it as a file and dropping it on the plugin is faster. |
 | `N303` | This capture will not be kept | It is too large to store. Paste it or save it before you close Chrome. |
 | `E304` | The file could not be saved | Check the free space and your download folder, then save it again. |
 

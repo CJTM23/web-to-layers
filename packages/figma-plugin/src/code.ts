@@ -201,7 +201,9 @@ async function runImport(doc: IRDocument, overrides: Partial<ImportOptions>): Pr
 
   progress('Loading images…');
   const images = new ImageBank();
-  const { created } = images.load(importDoc.assets, options.importImages);
+  const { created } = await images.load(importDoc.assets, options.importImages, (done, total) =>
+    progress('Loading images…', done, total),
+  );
 
   progress('Looking for components…');
   const plan = planComponents(importDoc.root, options);

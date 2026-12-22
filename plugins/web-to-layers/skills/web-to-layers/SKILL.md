@@ -47,7 +47,7 @@ The script prints a summary. Read it, and look at the screenshot, before you cal
 Give the person the `.h2f.json` file and these steps:
 
 1. In Figma, open the **Web to Layers** plugin.
-2. Drop the file on the plugin window. Pasting the JSON works too, but it freezes the panel for large captures.
+2. Drop the file on the plugin window. Pasting the JSON works too, but the file is faster for large captures.
 3. Check the import options and press **Import**.
 
 If they do not have the plugin, point them to https://github.com/cjtm23/web-to-layers, which has the current install steps.

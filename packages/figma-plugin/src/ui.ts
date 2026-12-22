@@ -333,6 +333,24 @@ els.drop.addEventListener('drop', (event) => {
   if (file) void acceptFile(file);
 });
 
+/** A partir de aqui, dibujar el texto en la caja congela el panel. */
+const DRAW_LIMIT = 100_000;
+
+/** Deja que el navegador pinte antes de ponerse con algo largo. */
+const painted = (): Promise<void> =>
+  new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
+// Lo lento de pegar una captura grande no es leerla: es que la caja intente
+// dibujar millones de letras. Se recoge el texto y en la caja va un resumen.
+els.paste.addEventListener('paste', (event) => {
+  const text = event.clipboardData?.getData('text/plain') ?? '';
+  if (text.length < DRAW_LIMIT) return;
+  event.preventDefault();
+  resetResult();
+  els.paste.value = `Capture pasted, ${(text.length / 1024 / 1024).toFixed(1)} MB`;
+  status('Reading the capture…');
+  void painted().then(() => acceptText(text, 'the clipboard'));
+});
 els.paste.addEventListener('input', () => {
   const text = els.paste.value;
   if (text.length > 40) acceptText(text, 'the clipboard');

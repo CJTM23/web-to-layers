@@ -73,14 +73,11 @@ let serialized = '';
 /**
  * A partir de aqui se recomienda el archivo en lugar del portapapeles.
  *
- * Copiar es barato: 37 MB al portapapeles son 288 ms. Lo caro es *pegar*, que
- * es lineal y va por unos 0,7 s por MB con el panel del plugin congelado
- * mientras — 37 MB son 25 segundos. Por el archivo, los mismos 37 MB entran en
- * 178 ms, porque no pasan por ningun textarea. A 2 MB el pegado ya ronda el
- * segundo y medio, que es donde deja de parecer instantaneo.
+ * El plugin ya no dibuja lo pegado, que era lo que congelaba el panel. Aun asi,
+ * por el portapapeles se pueden perder trozos de algo muy grande, y por el
+ * archivo no.
  */
-const HEAVY_BYTES = 2 * 1024 * 1024;
-const SECONDS_PER_MB = 0.7;
+const HEAVY_BYTES = 20 * 1024 * 1024;
 /** Ancho del viewport de la pestana activa; lo rellena `readCurrentWidth`. */
 let currentWidth = 0;
 
@@ -608,11 +605,10 @@ async function deliver(): Promise<void> {
   if (!copied) return tell('W301');
   if (heavy) {
     const mb = bytes / 1024 / 1024;
-    const seconds = Math.max(2, Math.round(mb * SECONDS_PER_MB));
     return tell(
       'W302',
       '',
-      `It is ${mb.toFixed(1)} MB. Save it as a file and drop it on the plugin, because pasting it would freeze the panel for about ${seconds} seconds.`,
+      `It is ${mb.toFixed(1)} MB. You can paste it, but saving it as a file and dropping it on the plugin is faster.`,
     );
   }
   els.nextHead.textContent = 'Copied to your clipboard';
