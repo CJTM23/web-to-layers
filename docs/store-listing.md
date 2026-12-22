@@ -170,9 +170,9 @@ Publish from the Figma **desktop app**: Plugins, Development, Manage plugins,
 Web to Layers, Publish. Import the plugin first from
 `packages/figma-plugin/manifest.json`.
 
-Figma assigns the real plugin ID. When it does, put that ID in
-`packages/figma-plugin/manifest.json` in place of `webtolayers` and commit it.
-Updates are published under that ID.
+Figma assigned the plugin ID `1717348535033952819`. It is in
+`packages/figma-plugin/manifest.json`, and updates are published under it, so it
+must not change.
 
 **Name**
 
@@ -215,10 +215,11 @@ The plugin has no network access. It reads the capture you give it and creates l
 Free and open source under the GPL 3.0. Not affiliated with Figma.
 ```
 
-**Category**: Import and export, or the closest one offered
+**Category**: Design tools, Import and export
 **Icon**: `figma/icon-128.png`
 **Thumbnail**: `figma/thumbnail-1920x1080.png`
-**Carousel**: `store-screenshot-2-figma.png` and `store-screenshot-1-chrome.png`, in `chrome/`
+**Playground file**: <https://www.figma.com/design/gDVKnIMQUBxpBqCy1f719c>
+**Carousel**: the eight files in `figma/carousel/`, in order
 **Support contact**: `https://github.com/CJTM23/web-to-layers/issues`
 **Network access**: none, read from the manifest
 
