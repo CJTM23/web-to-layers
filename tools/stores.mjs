@@ -32,6 +32,7 @@ await copyFile(store('store-promo-tile-440x280.png'), resolve(out, 'chrome/promo
 await copyFile(store('icon-extension-300.png'), resolve(out, 'edge/logo-300.png'));
 await copyFile(store('icon-plugin-128.png'), resolve(out, 'figma/icon-128.png'));
 await copyFile(store('figma-community-thumbnail-1920x1080.png'), resolve(out, 'figma/thumbnail-1920x1080.png'));
+await cp(store('figma-carousel'), resolve(out, 'figma/carousel'), { recursive: true });
 await copyFile(resolve(root, 'docs/store-listing.md'), resolve(out, 'store-listing.md'));
 
 const { version } = JSON.parse(await readFile(resolve(root, 'packages/extension/dist/manifest.json'), 'utf8'));
