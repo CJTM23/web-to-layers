@@ -374,6 +374,7 @@ for (const input of [
   els.components,
   els.styles,
   els.images,
+  els.links,
   els.repeats,
   els.uses,
   els.font,
