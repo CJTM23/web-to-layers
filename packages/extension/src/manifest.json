@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Web to Layers",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Capture any web page or component and turn it into an editable design, with auto layout, styles and components.",
   "minimum_chrome_version": "116",
   "action": {

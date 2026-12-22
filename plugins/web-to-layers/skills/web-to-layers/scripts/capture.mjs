@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { composeViewports } from './compose.mjs';
+import { allowedPrivateHosts, fetchAsset } from './fetch-asset.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -70,6 +71,7 @@ for (const launch of [{}, { channel: 'chrome' }, { channel: 'chromium' }]) {
 if (!browser) fail('no Chromium found. Run: npx playwright install chromium');
 
 const script = await readFile(join(here, 'page-capture.js'), 'utf8');
+const allowed = await allowedPrivateHosts(url);
 const captures = [];
 try {
   for (const theme of themes) {
@@ -81,17 +83,11 @@ try {
       });
       const page = await context.newPage();
       // Cross-origin images: the extension's service worker fetches them in Chrome; here Node does.
-      await page.exposeFunction('__w2lFetchAsset', async (message) => {
-        if (message?.type !== 'h2f:fetch-asset' || !/^https?:\/\//i.test(message.url)) return { ok: false, error: 'scheme not allowed' };
-        try {
-          const response = await context.request.get(message.url, { timeout: 20000 });
-          if (!response.ok()) return { ok: false, error: `HTTP ${response.status()}` };
-          const body = await response.body();
-          if (body.length > message.maxBytes) return { ok: false, error: `asset of ${Math.round(body.length / 1024)} KB exceeds the limit` };
-          const mime = (response.headers()['content-type'] ?? 'application/octet-stream').split(';')[0];
-          return mime.includes('svg') ? { ok: true, mime, svg: body.toString('utf8') } : { ok: true, mime, data: body.toString('base64') };
-        } catch (error) { return { ok: false, error: String(error?.message ?? error) }; }
-      });
+      // Any script on the page can call this, so fetch-asset.mjs treats every request as hostile.
+      const userAgent = await page.evaluate(() => navigator.userAgent);
+      await page.exposeFunction('__w2lFetchAsset', async (message) => (
+        message?.type === 'h2f:fetch-asset' ? fetchAsset(message, { allowed, userAgent }) : { ok: false, error: 'unknown request' }
+      ));
       const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
       if (response && response.status() >= 400) fail(`${url} answered HTTP ${response.status()}`);
       await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});

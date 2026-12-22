@@ -1858,19 +1858,26 @@
     flush();
     return groups;
   }
+  var MASK = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+  var SECRET_AUTOCOMPLETE = /^(current-password|new-password|one-time-code|cc-(number|csc|exp|exp-month|exp-year))$/;
+  function isSecretField(element) {
+    if (element.type === "password") return true;
+    const hint = (element.getAttribute("autocomplete") ?? "").toLowerCase();
+    return hint.split(/\s+/).some((token) => SECRET_AUTOCOMPLETE.test(token));
+  }
   function formControlText(element, style) {
     const tag = element.tagName.toLowerCase();
     let characters = "";
     if (tag === "input") {
       const input = element;
       if (input.type === "checkbox" || input.type === "radio" || input.type === "hidden") return null;
-      characters = input.value || input.placeholder || "";
+      characters = (input.value && isSecretField(input) ? MASK : input.value) || input.placeholder || "";
     } else if (tag === "textarea") {
       const area = element;
-      characters = area.value || area.placeholder || "";
+      characters = (area.value && isSecretField(area) ? MASK : area.value) || area.placeholder || "";
     } else if (tag === "select") {
       const select = element;
-      characters = select.selectedOptions[0]?.text ?? "";
+      characters = isSecretField(select) ? MASK : select.selectedOptions[0]?.text ?? "";
     } else {
       return null;
     }

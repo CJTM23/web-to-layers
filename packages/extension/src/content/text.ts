@@ -444,20 +444,42 @@ export function collectTextGroups(
   return groups;
 }
 
-/** Texto directo de un control de formulario (value / placeholder). */
+/** Siempre el mismo largo: el numero de caracteres tambien es informacion. */
+const MASK = '••••••••';
+
+const SECRET_AUTOCOMPLETE = /^(current-password|new-password|one-time-code|cc-(number|csc|exp|exp-month|exp-year))$/;
+
+/**
+ * Contrasenas, codigos de un solo uso y datos de tarjeta. Se mira tambien
+ * `autocomplete` porque el boton de "mostrar contrasena" convierte el campo en
+ * uno de texto normal.
+ */
+export function isSecretField(element: Element): boolean {
+  if ((element as HTMLInputElement).type === 'password') return true;
+  const hint = (element.getAttribute('autocomplete') ?? '').toLowerCase();
+  return hint.split(/\s+/).some((token) => SECRET_AUTOCOMPLETE.test(token));
+}
+
+/**
+ * Texto directo de un control de formulario (value / placeholder).
+ *
+ * La captura se copia, se guarda y se comparte, asi que un dato secreto no
+ * puede salir de la pagina: en su lugar va una mascara, que ademas es lo que se
+ * veia en pantalla.
+ */
 export function formControlText(element: Element, style: CSSStyleDeclaration): TextSpec | null {
   const tag = element.tagName.toLowerCase();
   let characters = '';
   if (tag === 'input') {
     const input = element as HTMLInputElement;
     if (input.type === 'checkbox' || input.type === 'radio' || input.type === 'hidden') return null;
-    characters = input.value || input.placeholder || '';
+    characters = (input.value && isSecretField(input) ? MASK : input.value) || input.placeholder || '';
   } else if (tag === 'textarea') {
     const area = element as HTMLTextAreaElement;
-    characters = area.value || area.placeholder || '';
+    characters = (area.value && isSecretField(area) ? MASK : area.value) || area.placeholder || '';
   } else if (tag === 'select') {
     const select = element as HTMLSelectElement;
-    characters = select.selectedOptions[0]?.text ?? '';
+    characters = isSecretField(select) ? MASK : select.selectedOptions[0]?.text ?? '';
   } else {
     return null;
   }
