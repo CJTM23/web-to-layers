@@ -113,23 +113,6 @@ async function load(path) {
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
 }
 
-test('un campo secreto se reconoce tambien por su nombre, su etiqueta o su contenido', async () => {
-  const { isSecretField, isDisguised } = await load('content/secrets.ts');
-  const field = (props) => isSecretField({ type: 'text', value: 'x', getAttribute: () => null, ...props });
-  for (const name of ['cvv', 'cardnumber', 'card-number', 'cardNumber', 'newPassword1', 'user_passwd', 'pin', 'otp', 'accessToken']) {
-    assert.equal(field({ name }), true, name);
-  }
-  assert.equal(field({ labels: [{ textContent: 'Número de tarjeta' }] }), true);
-  assert.equal(field({ placeholder: 'Contraseña' }), true);
-  assert.equal(field({ value: '4111 1111 1111 1111' }), true);
-  for (const name of ['postcode', 'country_code', 'discountCode', 'passenger', 'shipping', 'opinion', 'card_title', 'email']) {
-    assert.equal(field({ name }), false, name);
-  }
-  assert.equal(field({ value: '4111 1111 1111 1112' }), false);
-  assert.equal(isDisguised({ getPropertyValue: () => 'disc' }), true);
-  assert.equal(isDisguised({ getPropertyValue: () => 'none' }), false);
-});
-
 test('las direcciones pierden sus credenciales y nada mas', async () => {
   const { redactUrl, pageUrl } = await load('redact.ts');
   assert.equal(redactUrl('https://a.com/cb?code=abc&page=2'), 'https://a.com/cb?code=removed&page=2');
@@ -170,5 +153,5 @@ test('la skill no apaga el sandbox por su cuenta', async () => {
 
 test('la skill lleva la misma mascara que la extension', async () => {
   const bundle = await readFile(resolve(root, 'plugins/web-to-layers/skills/web-to-layers/scripts/page-capture.js'), 'utf8');
-  for (const name of ['isSecretField', 'isDisguised', 'redactFrames']) assert.match(bundle, new RegExp(`function ${name}\\(`));
+  for (const name of ['isSecretField', 'redactFrames']) assert.match(bundle, new RegExp(`function ${name}\\(`));
 });

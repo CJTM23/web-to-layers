@@ -26,10 +26,9 @@ user account.
 ## Passwords and card details
 
 What is typed in password fields is replaced with dots. So are one-time codes,
-card numbers, security codes and expiry dates when the page identifies those
-fields by their type, `autocomplete` value, name or label, and text that the
-page itself shows as dots. A field with no such sign cannot be recognised, for
-example a password that you chose to show in a field without a name.
+card numbers, security codes and expiry dates when the page marks those
+fields with the standard `autocomplete` values. A field the page does not mark
+cannot be recognised, for example a password that you chose to show.
 
 Sign-in codes, tokens and signatures that can be recognised in web addresses are
 removed from the capture, and the address of the page is kept without its query.
@@ -134,10 +133,9 @@ cuentas de usuario.
 
 Lo escrito en los campos de contraseña se sustituye por puntos. También los
 códigos de un solo uso y el número, el código de seguridad y el vencimiento de
-una tarjeta cuando la página identifica esos campos por su tipo, su
-`autocomplete`, su nombre o su etiqueta, y el texto que la propia página enseña
-como puntos. Un campo sin ninguna de esas señales no se puede reconocer: por
-ejemplo, una contraseña que decidiste mostrar en un campo sin nombre.
+una tarjeta cuando la página marca esos campos con los valores estándar de
+`autocomplete`. Un campo que la página no marca no se puede reconocer: por
+ejemplo, una contraseña que decidiste mostrar.
 
 De las direcciones web se quitan los códigos de acceso, los tokens y las firmas
 que se pueden reconocer, y la dirección de la página se guarda sin su consulta.

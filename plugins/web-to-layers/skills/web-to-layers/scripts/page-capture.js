@@ -785,9 +785,9 @@
     const rad = angleDeg * Math.PI / 180;
     return Math.abs(box.width * Math.sin(rad)) + Math.abs(box.height * Math.cos(rad));
   }
-  function keywordAngle(words2) {
-    if (words2[0] !== "to") return null;
-    const set = new Set(words2.slice(1));
+  function keywordAngle(words) {
+    if (words[0] !== "to") return null;
+    const set = new Set(words.slice(1));
     const has = (w) => set.has(w);
     if (set.size === 1) {
       if (has("top")) return 0;
@@ -804,18 +804,18 @@
   function parseStops(parts, lineLength) {
     const raw = [];
     for (const part of parts) {
-      const words2 = splitWords(part);
-      if (!words2.length) continue;
-      const color = parseColor(words2[0]);
+      const words = splitWords(part);
+      if (!words.length) continue;
+      const color = parseColor(words[0]);
       if (!color) {
         continue;
       }
-      if (words2.length === 1) {
+      if (words.length === 1) {
         raw.push({ color, position: null });
         continue;
       }
-      for (let i = 1; i < words2.length && i <= 2; i++) {
-        const token = words2[i];
+      for (let i = 1; i < words.length && i <= 2; i++) {
+        const token = words[i];
         const pos = token.endsWith("%") ? parseFloat(token) / 100 : lineLength > 0 ? (lengthToPx(token, lineLength) ?? 0) / lineLength : 0;
         raw.push({ color, position: Number.isFinite(pos) ? pos : null });
       }
@@ -845,11 +845,11 @@
     });
   }
   function parseCenter(config, box) {
-    const words2 = splitWords(config);
-    const atIndex = words2.indexOf("at");
+    const words = splitWords(config);
+    const atIndex = words.indexOf("at");
     let center = [0.5, 0.5];
     if (atIndex >= 0) {
-      const posWords = words2.slice(atIndex + 1);
+      const posWords = words.slice(atIndex + 1);
       const axis = (token, reference, fallback) => {
         if (!token) return fallback;
         if (token === "left" || token === "top") return 0;
@@ -860,7 +860,7 @@
       };
       center = [axis(posWords[0], box.width, 0.5), axis(posWords[1], box.height, 0.5)];
     }
-    const head = atIndex >= 0 ? words2.slice(0, atIndex) : words2;
+    const head = atIndex >= 0 ? words.slice(0, atIndex) : words;
     const shape = head.find((w) => w === "circle" || w === "ellipse") ?? "ellipse";
     const size = head.filter((w) => w !== "circle" && w !== "ellipse").join(" ");
     return { center, shape, size };
@@ -966,11 +966,11 @@
     if (!value || value === "none") return [];
     const shadows = [];
     for (const part of splitTopLevel(value)) {
-      const words2 = splitWords(part);
+      const words = splitWords(part);
       let inset = false;
       let color = null;
       const numbers = [];
-      for (const word of words2) {
+      for (const word of words) {
         if (word === "inset") {
           inset = true;
           continue;
@@ -1052,9 +1052,9 @@
   }
   function parseCornerRadius(style, box) {
     const read = (value, refA, refB) => {
-      const words2 = splitWords(value || "0px");
-      const rx = lengthToPx(words2[0] ?? "0", refA) ?? 0;
-      const ry = lengthToPx(words2[1] ?? words2[0] ?? "0", refB) ?? rx;
+      const words = splitWords(value || "0px");
+      const rx = lengthToPx(words[0] ?? "0", refA) ?? 0;
+      const ry = lengthToPx(words[1] ?? words[0] ?? "0", refB) ?? rx;
       return Math.max(0, Math.min(rx, ry));
     };
     const radius = [
@@ -1596,44 +1596,6 @@
     };
   }
 
-  // packages/extension/src/content/secrets.ts
-  var MASK = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
-  var SECRET_AUTOCOMPLETE = /^(current-password|new-password|one-time-code|cc-(number|csc|exp|exp-month|exp-year))$/;
-  var SECRET_NAME = new RegExp(
-    [
-      "password|passwd|passphrase|contrasena",
-      "(?:^|[^a-z])(?:pass ?code|pwd|clave|pin|otp|totp|2fa|mfa|cvv2?|cvc2?|csc|ssn|iban|one time (?:code|password)|(?:security|verification) code|codigo de (?:seguridad|verificacion)|(?:credit |debit )?card ?(?:number|num|no|exp|expiry)|cc ?(?:number|num|no|exp|csc)|numero de (?:la )?tarjeta|(?:api|secret|private) ?key|(?:access|auth) ?token)(?:$|[^a-z])"
-    ].join("|")
-  );
-  function words(text) {
-    return text.replace(/([a-z])([A-Z])/g, "$1 $2").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s_\-.[\]:]+/g, " ").toLowerCase();
-  }
-  function isCardNumber(value) {
-    const digits = value.replace(/[\s-]/g, "");
-    if (!/^\d{13,19}$/.test(digits) || /^(\d)\1+$/.test(digits)) return false;
-    let sum = 0;
-    for (let i = 0; i < digits.length; i++) {
-      let digit = Number(digits[digits.length - 1 - i]);
-      if (i % 2) digit = digit > 4 ? digit * 2 - 9 : digit * 2;
-      sum += digit;
-    }
-    return sum % 10 === 0;
-  }
-  function isSecretField(element) {
-    const field = element;
-    if (field.type === "password") return true;
-    const hint = (element.getAttribute("autocomplete") ?? "").toLowerCase();
-    if (hint.split(/\s+/).some((token) => SECRET_AUTOCOMPLETE.test(token))) return true;
-    const names = [field.name, field.id, element.getAttribute("aria-label"), field.placeholder];
-    for (const label of Array.from(field.labels ?? [])) names.push(label.textContent?.slice(0, 200));
-    if (names.some((name) => typeof name === "string" && SECRET_NAME.test(words(name)))) return true;
-    return typeof field.value === "string" && isCardNumber(field.value);
-  }
-  function isDisguised(style) {
-    const security = style.getPropertyValue?.("-webkit-text-security");
-    return Boolean(security) && security !== "none";
-  }
-
   // packages/extension/src/content/text.ts
   var FORMATTING_TAGS = /* @__PURE__ */ new Set([
     "b",
@@ -1789,7 +1751,7 @@
       if (child.nodeType === Node.TEXT_NODE) {
         const text = child;
         const start = collector.builder.length;
-        collector.builder.append(isDisguised(style) ? MASK : text.data, style.whiteSpace);
+        collector.builder.append(text.data, style.whiteSpace);
         pushSegment(collector, start, collector.builder.length, runStyle);
         collector.consumed.add(child);
         continue;
@@ -1926,7 +1888,7 @@
         }
         const c = ensure();
         const start = c.builder.length;
-        c.builder.append(isDisguised(style) ? MASK : text.data, style.whiteSpace);
+        c.builder.append(text.data, style.whiteSpace);
         pushSegment(c, start, c.builder.length, segmentStyle(style, baseLink));
         c.nodes.push(child);
         c.consumed.add(child);
@@ -1962,20 +1924,26 @@
     flush();
     return groups;
   }
+  var MASK = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+  var SECRET_AUTOCOMPLETE = /^(current-password|new-password|one-time-code|cc-(number|csc|exp|exp-month|exp-year))$/;
+  function isSecretField(element) {
+    if (element.type === "password") return true;
+    const hint = (element.getAttribute("autocomplete") ?? "").toLowerCase();
+    return hint.split(/\s+/).some((token) => SECRET_AUTOCOMPLETE.test(token));
+  }
   function formControlText(element, style) {
     const tag = element.tagName.toLowerCase();
-    const secret = isSecretField(element) || isDisguised(style);
     let characters = "";
     if (tag === "input") {
       const input = element;
       if (input.type === "checkbox" || input.type === "radio" || input.type === "hidden") return null;
-      characters = (input.value && secret ? MASK : input.value) || input.placeholder || "";
+      characters = (input.value && isSecretField(input) ? MASK : input.value) || input.placeholder || "";
     } else if (tag === "textarea") {
       const area = element;
-      characters = (area.value && secret ? MASK : area.value) || area.placeholder || "";
+      characters = (area.value && isSecretField(area) ? MASK : area.value) || area.placeholder || "";
     } else if (tag === "select") {
       const select = element;
-      characters = secret ? MASK : select.selectedOptions[0]?.text ?? "";
+      characters = isSecretField(select) ? MASK : select.selectedOptions[0]?.text ?? "";
     } else {
       return null;
     }
