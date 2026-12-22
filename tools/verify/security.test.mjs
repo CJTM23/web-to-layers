@@ -155,3 +155,10 @@ test('la skill lleva la misma mascara que la extension', async () => {
   const bundle = await readFile(resolve(root, 'plugins/web-to-layers/skills/web-to-layers/scripts/page-capture.js'), 'utf8');
   for (const name of ['isSecretField', 'redactFrames']) assert.match(bundle, new RegExp(`function ${name}\\(`));
 });
+
+test('la tipografia de la marca llega entera a cada pantalla', async () => {
+  const { inlineUi } = await import('../../packages/ui/inline.mjs');
+  const html = await inlineUi('<style>/* @ui */</style>', 'plugin');
+  assert.match(html, /@font-face \{ font-family: "Funnel Sans";[^}]*url\("data:font\/woff2;base64,/);
+  assert.ok(!html.includes('url("@font")'));
+});
