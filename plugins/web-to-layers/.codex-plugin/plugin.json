@@ -1,6 +1,6 @@
 {
   "name": "web-to-layers",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Capture any web page or HTML file as editable Figma layers.",
   "author": { "name": "Christian Torres", "url": "https://github.com/cjtm23" },
   "homepage": "https://webtolayers.com/",

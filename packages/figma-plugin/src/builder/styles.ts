@@ -154,7 +154,7 @@ export class StyleCollector {
         continue;
       }
       const style = figma.createTextStyle();
-      style.name = `${prefix}/Texto/${candidate.label}`;
+      style.name = `${prefix}/Text/${candidate.label}`;
       style.fontName = candidate.font;
       style.fontSize = candidate.fontSize;
       style.lineHeight = candidate.lineHeight;

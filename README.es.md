@@ -170,7 +170,7 @@ su texto y su imagen como override.
 
 Los colores y las combinaciones tipográficas que se repiten lo bastante (3 usos
 por defecto) se convierten en estilos de pintura y de texto, con nombres del
-tipo `HTML/Color/0D99FF` y `HTML/Texto/Inter 16/24 Regular`. El recuento se hace
+tipo `HTML/Color/0D99FF` y `HTML/Text/Inter 16/24 Regular`. El recuento se hace
 sobre la página capturada, no sobre las capas creadas, para que lo que vive
 dentro de un componente cuente igual.
 

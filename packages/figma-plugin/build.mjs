@@ -73,6 +73,9 @@ async function validateManifest() {
   if (domains.length !== 1 || domains[0] !== 'none') {
     problems.push(`allowedDomains debe ser exactamente ["none"], no ${JSON.stringify(domains)}`);
   }
+  if (manifest.documentAccess !== 'dynamic-page') {
+    problems.push('documentAccess debe ser "dynamic-page": Figma lo exige a los plugins nuevos');
+  }
   if (network.devAllowedDomains?.length) {
     problems.push('devAllowedDomains deberia estar vacio: no hay nada a lo que conectarse');
   }

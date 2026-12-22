@@ -165,7 +165,7 @@ and images back as overrides.
 
 Colors and type combinations that repeat often enough (3 uses by default) become
 paint and text styles, named like `HTML/Color/0D99FF` and
-`HTML/Texto/Inter 16/24 Regular`. The count is done over the captured page, not
+`HTML/Text/Inter 16/24 Regular`. The count is done over the captured page, not
 over the created layers, so that what lives inside a component counts too.
 
 ---

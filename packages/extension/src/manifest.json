@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Web to Layers",
-  "version": "1.0.1",
-  "description": "Capture any web page or component and turn it into an editable design, with auto layout, styles and components.",
+  "version": "1.0.2",
+  "description": "HTML to Figma: capture any web page or element and rebuild it as editable layers with auto layout, live text and components.",
   "minimum_chrome_version": "116",
   "action": {
     "default_title": "Web to Layers",

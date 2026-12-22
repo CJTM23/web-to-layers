@@ -1,6 +1,6 @@
 # Privacy Policy — Web to Layers
 
-**Last updated: 10 August 2026**
+**Last updated: 22 December 2026**
 
 Web to Layers is a Chrome extension and a Figma plugin that turn a web page you are
 looking at into editable Figma layers.
@@ -21,7 +21,23 @@ user account.
 | The content of the page you capture, and of the frames inside it | This is the whole point: Web to Layers reads the rendered DOM and computed styles of the page and converts them into a design description. Pages often render part of themselves inside an `<iframe>`, so the capture code runs in those frames too. It only reads a page when you click **Capture page** / **Pick element**, or press the keyboard shortcut. |
 | Images referenced by that page | To place them in the design, the images have to be downloaded and embedded in the capture. They are fetched from wherever the page already loads them from. |
 | Local browser storage | Your last capture and your capture preferences are kept in `chrome.storage.local` so the popup can still show them after you close it. This never leaves your browser. You can clear it by removing the extension. |
-| Downloads | Only when you press **Save**, to write the `.h2f.json` capture file where you choose. |
+| Downloads | Only when you press **Save as a file**, to write the `.h2f.json` capture file where you choose. |
+
+## Passwords and card details
+
+A capture never includes what is typed in password fields. One-time codes, card
+numbers, security codes and expiry dates are also replaced with dots when the
+page marks those fields with the standard `autocomplete` values. A field the
+page does not mark cannot be recognised, so check a capture before you share it.
+
+## How your data is used
+
+The content of the pages you capture is used only to create the capture you
+asked for. It is processed and stored on your own computer. It is not sent to
+the author or to anyone else, it is not sold, and it is not used for
+advertising, for credit decisions or for any other purpose. No person reads it.
+The use of this information complies with the Chrome Web Store User Data Policy,
+including the Limited Use requirements.
 
 ## Permissions
 
@@ -45,7 +61,7 @@ user account.
   the width or the colour scheme, and detaches when the capture ends — which is
   why Chrome shows a "debugging this browser" bar while it runs. It is never
   used to read network traffic, cookies or storage, and never on a tab you did
-  not just ask to capture. Leave *Viewports & themes* on its defaults and it is
+  not just ask to capture. Leave *Widths and themes* on its defaults and it is
   never used at all.
 - **`<all_urls>` (host permissions)** — Web to Layers is meant to work on any page you
   choose to capture, so it cannot name the sites in advance. This permission is
@@ -85,7 +101,7 @@ Questions or concerns: open an issue at
 
 # Política de privacidad — Web to Layers
 
-**Última actualización: 10 de agosto de 2026**
+**Última actualización: 22 de diciembre de 2026**
 
 Web to Layers es una extensión de Chrome y un plugin de Figma que convierten una
 página web que estás viendo en capas editables de Figma.
@@ -103,10 +119,27 @@ cuentas de usuario.
 
 | Qué | Por qué |
 |---|---|
-| El contenido de la página que capturas, y el de los marcos que contiene | Es justo lo que hace: Web to Layers lee el DOM renderizado y los estilos calculados de la página y los convierte en una descripción de diseño. Muchas páginas dibujan parte de sí mismas dentro de un `<iframe>`, así que el código de captura se ejecuta también en esos marcos. Solo lee una página cuando pulsas **Capturar página** / **Elegir elemento** o usas el atajo de teclado. |
+| El contenido de la página que capturas, y el de los marcos que contiene | Es justo lo que hace: Web to Layers lee el DOM renderizado y los estilos calculados de la página y los convierte en una descripción de diseño. Muchas páginas dibujan parte de sí mismas dentro de un `<iframe>`, así que el código de captura se ejecuta también en esos marcos. Solo lee una página cuando pulsas **Capture page** / **Pick element** o usas el atajo de teclado. |
 | Las imágenes que esa página usa | Para colocarlas en el diseño hay que descargarlas e incrustarlas en la captura. Se piden al mismo sitio del que la página ya las carga. |
 | Almacenamiento local del navegador | Tu última captura y tus preferencias de captura se guardan en `chrome.storage.local` para que el popup pueda seguir mostrándolas al reabrirlo. Nunca sale de tu navegador. Se borra desinstalando la extensión. |
-| Descargas | Solo cuando pulsas **Guardar**, para escribir el archivo `.h2f.json` donde tú elijas. |
+| Descargas | Solo cuando pulsas **Save as a file**, para escribir el archivo `.h2f.json` donde tú elijas. |
+
+## Contraseñas y datos de tarjeta
+
+Una captura nunca incluye lo escrito en los campos de contraseña. Los códigos de
+un solo uso y el número, el código de seguridad y el vencimiento de una tarjeta
+también se sustituyen por puntos cuando la página marca esos campos con los
+valores estándar de `autocomplete`. Un campo que la página no marca no se puede
+reconocer, así que revisa una captura antes de compartirla.
+
+## Para qué se usan tus datos
+
+El contenido de las páginas que capturas se usa solo para crear la captura que
+pediste. Se procesa y se guarda en tu propia computadora. No se envía al autor
+ni a nadie, no se vende y no se usa para publicidad, decisiones de crédito ni
+ningún otro fin. Ninguna persona lo lee. El uso de esta información cumple la
+política de datos de usuario de la Chrome Web Store, incluidos los requisitos de
+uso limitado.
 
 ## Permisos
 
@@ -131,7 +164,7 @@ cuentas de usuario.
   capturando, fija el ancho o el esquema de color, y se suelta al terminar — por
   eso Chrome muestra una barra de «está depurando este navegador» mientras dura.
   Nunca se usa para leer tráfico de red, cookies ni almacenamiento, ni sobre una
-  pestaña que no acabes de mandar capturar. Si dejas *Viewports & themes* como
+  pestaña que no acabes de mandar capturar. Si dejas *Widths and themes* como
   viene, no se usa nunca.
 - **`<all_urls>` (permisos de host)** — Web to Layers está pensado para funcionar en
   cualquier página que decidas capturar, así que no puede nombrar los sitios por

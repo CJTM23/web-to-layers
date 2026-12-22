@@ -1,7 +1,7 @@
 {
   "name": "web-to-layers",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "HTML to Figma converter: a Chrome extension and Figma plugin that turn any web page into editable Figma layers.",
   "keywords": ["html-to-figma", "web-to-figma", "website-to-figma", "figma-plugin", "chrome-extension", "auto-layout", "claude-skill"],
   "workspaces": [
@@ -21,7 +21,8 @@
     "clean": "node -e \"const fs=require('fs');['packages/extension/dist','packages/figma-plugin/dist'].forEach(p=>fs.rmSync(p,{recursive:true,force:true}))\"",
     "assets": "node tools/icons/icon.mjs",
     "skill": "node tools/skill/build.mjs",
-    "errors": "node tools/errors.mjs"
+    "errors": "node tools/errors.mjs",
+    "stores": "node tools/stores.mjs"
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1.109.0",
