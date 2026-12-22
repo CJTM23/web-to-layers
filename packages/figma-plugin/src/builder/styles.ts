@@ -126,6 +126,16 @@ export class StyleCollector {
     this.texts.set(key, { ...style, label, nodes: [node] });
   }
 
+  /**
+   * Un texto que se ha encogido para caber no puede llevar el estilo: al
+   * aplicarlo recuperaria su tamano y volveria a partirse.
+   */
+  forgetText(node: TextNode): void {
+    for (const candidate of this.texts.values()) {
+      candidate.nodes = candidate.nodes.filter((entry) => entry !== node);
+    }
+  }
+
   /** Un valor merece estilo si se repite en la pagina, aunque solo se haya
    * construido una vez por vivir dentro de un componente. */
   private promotable(map: Map<string, number>, usageKey: string, built: number, minimum: number): boolean {
@@ -150,6 +160,7 @@ export class StyleCollector {
     }
 
     for (const candidate of this.texts.values()) {
+      if (!candidate.nodes.length) continue;
       if (!this.promotable(this.usage.texts, candidate.usageKey, candidate.nodes.length, options.styleMinUses)) {
         continue;
       }

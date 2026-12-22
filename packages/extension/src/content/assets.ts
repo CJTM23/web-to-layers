@@ -27,6 +27,8 @@ export class AssetCollector {
   private pending: Promise<void>[] = [];
   /** id de asset -> color con el que hay que repintarlo (mascaras CSS). */
   private tints = new Map<string, string>();
+  /** id de asset -> filtro CSS de color que le toca. */
+  private filters = new Map<string, string>();
 
   constructor(private options: AssetCollectorOptions) {}
 
@@ -48,12 +50,24 @@ export class AssetCollector {
       if (asset?.kind === 'svg' && asset.svg) asset.svg = tintSvg(asset.svg, color);
     }
     this.tints.clear();
+    for (const [id, filter] of this.filters) {
+      const asset = this.assets[id];
+      try {
+        if (asset?.kind === 'svg' && asset.svg) asset.svg = filterSvg(asset.svg, filter);
+        else if (asset) await filterPayload(asset, filter);
+      } catch {
+        /* se queda con su color original */
+      }
+    }
+    this.filters.clear();
   }
 
   /** Registra un SVG inline. Devuelve el id del asset. */
-  addSvg(element: SVGElement, width: number, height: number): string {
-    const markup = serializeSvg(element, width, height);
-    const key = `svg:${markup.length}:${markup.slice(0, 512)}`;
+  addSvg(element: SVGElement, width: number, height: number, filter?: string): string {
+    const drawn = serializeSvg(element, width, height);
+    const markup = filter ? filterSvg(drawn, filter) : drawn;
+    // Entero: dos iconos distintos pueden empezar igual y medir lo mismo.
+    const key = `svg:${markup}`;
     const existing = this.byKey.get(key);
     if (existing) return existing;
     const id = this.nextId('svg');
@@ -82,6 +96,8 @@ export class AssetCollector {
        * `mask-image` solo recorta, y el color lo pone el elemento.
        */
       tint?: string;
+      /** Filtro CSS de color con el que se veia. */
+      filter?: string;
     },
   ): string {
     // La clave incluye el destino: la misma URL usada como <img> y como fondo
@@ -89,11 +105,12 @@ export class AssetCollector {
     // otro tiene que acabar rasterizado. Y el color, porque el mismo icono
     // enmascarado sale gris en la barra y blanco sobre el boton azul. Sin esto,
     // el primero que llegue decide por los demas.
-    const key = `img:${hints?.rasterize ? 'raster' : 'auto'}:${hints?.tint ?? ''}:${url}`;
+    const key = `img:${hints?.rasterize ? 'raster' : 'auto'}:${hints?.tint ?? ''}:${hints?.filter ?? ''}:${url}`;
     const existing = this.byKey.get(key);
     if (existing) return existing;
     const id = this.nextId('img');
     if (hints?.tint) this.tints.set(id, hints.tint);
+    if (hints?.filter) this.filters.set(id, hints.filter);
     this.byKey.set(key, id);
     const asset: Asset = {
       id,
@@ -388,6 +405,8 @@ const PAINT_PROPS = [
   'stroke-linejoin',
   'stroke-dasharray',
   'opacity',
+  'stop-color',
+  'stop-opacity',
 ] as const;
 
 const PAINT_DEFAULTS: Record<string, string> = {
@@ -401,15 +420,24 @@ const PAINT_DEFAULTS: Record<string, string> = {
   'stroke-linejoin': 'miter',
   'stroke-dasharray': 'none',
   opacity: '1',
+  'stop-color': 'rgb(0, 0, 0)',
+  'stop-opacity': '1',
 };
 
+/** Las que un hijo recibe de su padre si no dice nada. */
+const NOT_INHERITED = new Set<string>(['opacity', 'stop-color', 'stop-opacity']);
+
 /**
- * Fija como atributos el color y el trazo que el SVG estaba recibiendo desde
- * una hoja de estilos. Un icono cuyo relleno vive en `.icon path { fill: ... }`
- * pierde el color al serializarlo por su cuenta, y llega a Figma negro o
- * invisible.
+ * Fija como atributos el color y el trazo con los que se veia el SVG.
+ *
+ * Manda el valor calculado, tambien sobre un atributo escrito: en CSS un
+ * `fill="#000"` pierde contra cualquier regla, y respetarlo dejaba en negro los
+ * logos que la hoja de estilos pinta de blanco.
+ *
+ * `detached` es para los dibujos de un `<use>`: viven en un bloque oculto y sus
+ * colores heredados son los de alli, no los de donde se ven.
  */
-function inlinePaint(source: SVGElement, clone: SVGElement): void {
+function inlinePaint(source: SVGElement, clone: SVGElement, detached = false): void {
   const originals = [source, ...Array.from(source.querySelectorAll<SVGElement>('*'))];
   const copies = [clone, ...Array.from(clone.querySelectorAll<SVGElement>('*'))];
   const total = Math.min(originals.length, copies.length);
@@ -417,24 +445,96 @@ function inlinePaint(source: SVGElement, clone: SVGElement): void {
   for (let i = 0; i < total; i++) {
     const original = originals[i];
     const copy = copies[i];
-    if (!(original instanceof SVGElement)) continue;
+    // Por espacio de nombres: `instanceof` no cruza documentos.
+    if (original.namespaceURI !== 'http://www.w3.org/2000/svg') continue;
     let computed: CSSStyleDeclaration;
+    let above: CSSStyleDeclaration | null = null;
     try {
       computed = getComputedStyle(original);
+      if ((i > 0 || detached) && original.parentElement) above = getComputedStyle(original.parentElement);
     } catch {
       continue;
     }
     for (const property of PAINT_PROPS) {
       const value = computed.getPropertyValue(property).trim();
-      if (!value || value === PAINT_DEFAULTS[property]) continue;
-      // Un atributo propio ya explicito gana: puede llevar una referencia a un
-      // degradado que el valor calculado aplanaria.
-      if (copy.hasAttribute(property)) continue;
+      if (!value) continue;
+      const written = copy.getAttribute(property);
+      copy.style?.removeProperty(property);
+      // La referencia a un degradado se deja como estaba escrita.
+      if (written?.includes('url(') && value.includes('url(')) continue;
+
+      const base =
+        above && !NOT_INHERITED.has(property)
+          ? above.getPropertyValue(property).trim()
+          : PAINT_DEFAULTS[property];
+      if (written === null && value === base) continue;
+      if (detached && (property === 'fill' || property === 'stroke')) {
+        if (written === 'currentColor' || value === computed.color) {
+          copy.setAttribute(property, 'currentColor');
+          continue;
+        }
+      }
       // Los atributos SVG llevan numeros sin unidad; `2px` viene del valor
       // calculado de CSS y hace tropezar al parser.
-      copy.setAttribute(property, value.replace(/(\d)px\b/g, '$1'));
+      copy.setAttribute(property, value.replace(/(\d)px\b/g, '$1').replace(/url\("([^"]*)"\)/g, 'url($1)'));
     }
+    if (copy.getAttribute('style') === '') copy.removeAttribute('style');
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Filtros de color                                                    */
+/* ------------------------------------------------------------------ */
+
+const COLOR_FILTERS = /\b(?:brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia)\([^)]*\)/g;
+
+/** La parte de `filter` que cambia el color; Figma no tiene equivalente. */
+export function colorFilter(filter: string | undefined): string | undefined {
+  return filter?.match(COLOR_FILTERS)?.join(' ') || undefined;
+}
+
+/** `brightness(0) invert(1)` es la forma habitual de poner en blanco un logo. */
+function filterSvg(markup: string, filter: string): string {
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (!context) return markup;
+  const seen = new Map<string, string>();
+  const through = (color: string): string => {
+    const known = seen.get(color);
+    if (known) return known;
+    context.filter = 'none';
+    context.clearRect(0, 0, 1, 1);
+    context.filter = filter;
+    context.fillStyle = '#000';
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    const result = a === 255 ? `rgb(${r}, ${g}, ${b})` : a ? `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})` : color;
+    seen.set(color, result);
+    return result;
+  };
+  const painted = markup.replace(
+    /\b(stop-color|fill|stroke)(\s*[:=]\s*["']?\s*)(#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|[a-z]+)/gi,
+    (whole, property: string, middle: string, color: string) =>
+      /^(none|currentcolor|inherit|transparent|url|var|context)$/i.test(color) ? whole : `${property}${middle}${through(color)}`,
+  );
+  // Lo que no dice su color es negro, y el filtro tambien lo cambia.
+  return painted.replace(/<svg\b(?![^>]*\sfill=)/i, `<svg fill="${through('#000')}"`);
+}
+
+async function filterPayload(asset: Asset, filter: string): Promise<void> {
+  if (!asset.data || !asset.mime) return;
+  const bitmap = await createImageBitmap(base64ToBlob(asset.data, asset.mime));
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  context.filter = filter;
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  // Una foto en PNG pesaria varias veces mas.
+  const parsed = parseDataUrl(canvas.toDataURL(asset.mime === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92));
+  if (parsed) applyPayload(asset, { mime: parsed.mime, data: parsed.data });
 }
 
 /**
@@ -468,7 +568,7 @@ function inlineUseTargets(clone: SVGElement, source: Document): void {
         clone.insertBefore(defs, clone.firstChild);
       }
       const copy = target.cloneNode(true) as SVGElement;
-      if (target instanceof SVGElement) inlinePaint(target, copy);
+      inlinePaint(target as unknown as SVGElement, copy, true);
       defs.appendChild(copy);
       added++;
     }
@@ -480,6 +580,8 @@ export function serializeSvg(element: SVGElement, width: number, height: number)
   const clone = element.cloneNode(true) as SVGElement;
   inlinePaint(element, clone);
   inlineUseTargets(clone, element.ownerDocument ?? document);
+  // Sus reglas ya estan aplicadas, y aqui ganarian a los atributos.
+  clone.querySelectorAll('style').forEach((sheet) => sheet.remove());
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   if (!clone.getAttribute('xmlns:xlink') && clone.querySelector('[*|href]')) {
     clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');

@@ -344,7 +344,104 @@ function counterAlignment(
 /* Entrada publica                                                     */
 /* ------------------------------------------------------------------ */
 
+/** Donde pondria Figma a cada hijo con ese auto-layout, frente a donde estaba. */
+function misplacement(input: LayoutInput, layout: ResolvedLayout): number {
+  const horizontal = layout.mode === 'HORIZONTAL';
+  const [top, right, bottom, left] = layout.padding.map((value) => Math.max(0, value));
+  const from = horizontal ? { main: left, cross: top } : { main: top, cross: left };
+  const room = horizontal
+    ? { main: input.rect.width - left - right, cross: input.rect.height - top - bottom }
+    : { main: input.rect.height - top - bottom, cross: input.rect.width - left - right };
+  const items = input.children
+    .filter((child) => !child.absolute)
+    .map(({ rect }) => {
+      const x = rect.x - input.rect.x;
+      const y = rect.y - input.rect.y;
+      return horizontal
+        ? { main: x, cross: y, length: rect.width, depth: rect.height }
+        : { main: y, cross: x, length: rect.height, depth: rect.width };
+    });
+
+  const wraps = layout.wrap && horizontal;
+  if (!wraps) items.sort((a, b) => a.main - b.main);
+  const gap = Math.max(0, layout.itemSpacing);
+  const rows: Array<typeof items> = [];
+  let used = 0;
+  for (const item of items) {
+    const row = rows[rows.length - 1];
+    if (!row || (wraps && used + gap + item.length > room.main + 0.01)) {
+      rows.push([item]);
+      used = item.length;
+    } else {
+      row.push(item);
+      used += gap + item.length;
+    }
+  }
+
+  const share = { MIN: 0, CENTER: 0.5, MAX: 1, SPACE_BETWEEN: 0, BASELINE: 0 };
+  let worst = 0;
+  let cross = from.cross;
+  for (const row of rows) {
+    const length = row.reduce((sum, item) => sum + item.length, 0);
+    const spread = layout.primaryAxisAlign === 'SPACE_BETWEEN' && row.length > 1;
+    const space = spread ? Math.max(0, (room.main - length) / (row.length - 1)) : gap;
+    const depth = rows.length > 1 ? Math.max(...row.map((item) => item.depth)) : room.cross;
+    let main =
+      from.main + (room.main - length - space * (row.length - 1)) * share[layout.primaryAxisAlign];
+    for (const item of row) {
+      worst = Math.max(worst, Math.abs(main - item.main));
+      if (layout.counterAxisAlign !== 'BASELINE') {
+        worst = Math.max(worst, Math.abs(cross + (depth - item.depth) * share[layout.counterAxisAlign] - item.cross));
+      }
+      main += item.length + space;
+    }
+    cross += depth + Math.max(0, layout.counterAxisSpacing);
+  }
+  return worst;
+}
+
+/**
+ * Comprueba que el auto-layout deja las cosas donde estaban.
+ *
+ * El CSS tiene formas de colocar que no pasan por `justify` ni `align`, como un
+ * `margin: 0 auto`. Se busca una combinacion que de el mismo resultado, y si no
+ * la hay se renuncia: mas vale posicion fija que un bloque centrado que
+ * aparece a la izquierda.
+ */
+function verified(input: LayoutInput, layout: ResolvedLayout): ResolvedLayout {
+  if (layout.mode === 'NONE' || layout.stretchText) return layout;
+  const flow = input.children.filter((child) => !child.absolute);
+  if (!flow.length) return layout;
+  const error = misplacement(input, layout);
+  if (error <= input.tolerance) return layout;
+
+  const measured = measureGap(flow, layout.mode === 'HORIZONTAL', input.tolerance, false);
+  const css = paddingWithBorders(input.style);
+  for (const padding of [css, geometricPadding(input.rect, flow.map((child) => child.rect))]) {
+    for (const primaryAxisAlign of ['MIN', 'CENTER', 'MAX', 'SPACE_BETWEEN'] as const) {
+      if (primaryAxisAlign === 'SPACE_BETWEEN' && flow.length < 2) continue;
+      for (const counterAxisAlign of ['MIN', 'CENTER', 'MAX'] as const) {
+        const candidate: ResolvedLayout = {
+          ...layout,
+          padding,
+          primaryAxisAlign,
+          counterAxisAlign,
+          itemSpacing: primaryAxisAlign === 'SPACE_BETWEEN' ? 0 : (measured ?? layout.itemSpacing),
+        };
+        if (misplacement(input, candidate) <= input.tolerance) return candidate;
+      }
+    }
+  }
+  // Unos pocos pixeles se aceptan a cambio de que siga siendo editable.
+  if (error <= input.tolerance * 2) return layout;
+  return { ...NO_LAYOUT, reverse: layout.reverse };
+}
+
 export function resolveLayout(input: LayoutInput): ResolvedLayout {
+  return verified(input, declaredLayout(input));
+}
+
+function declaredLayout(input: LayoutInput): ResolvedLayout {
   const display = input.style.display;
   const flow = input.children.filter((c) => !c.absolute);
 

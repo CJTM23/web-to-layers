@@ -301,9 +301,41 @@ function measure(nodes: ChildNode[], scroll: ScrollOffset): Rect | null {
   }
 }
 
+/**
+ * Renglones que ocupaba el texto en pantalla. Se cuentan aqui porque despues no
+ * se pueden deducir: un enlace de menu de una linea puede vivir en una caja de
+ * noventa pixeles de alto.
+ */
+function countLines(nodes: ChildNode[]): number {
+  const boxes: DOMRect[] = [];
+  const visit = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (!/\S/.test((node as Text).data)) return;
+      const range = (node.ownerDocument ?? document).createRange();
+      range.selectNodeContents(node);
+      boxes.push(...Array.from(range.getClientRects()).filter((box) => box.width > 0 && box.height > 0));
+      return;
+    }
+    node.childNodes.forEach(visit);
+  };
+  nodes.forEach(visit);
+  boxes.sort((a, b) => a.top + a.height / 2 - (b.top + b.height / 2));
+  let lines = 0;
+  let middle = -Infinity;
+  for (const box of boxes) {
+    const center = box.top + box.height / 2;
+    if (center - middle > box.height / 2) {
+      lines++;
+      middle = center;
+    }
+  }
+  return lines;
+}
+
 function alignmentOf(style: CSSStyleDeclaration): TextSpec['textAlignHorizontal'] {
   switch (style.textAlign) {
     case 'center':
+    case '-webkit-center':
       return 'CENTER';
     case 'right':
       return 'RIGHT';
@@ -354,6 +386,7 @@ export function collectTextGroups(
       .filter((s) => s.end > s.start);
     if (!segments.length) return;
 
+    const lines = countLines(current.nodes);
     const clamp = parseInt(style.webkitLineClamp || '', 10);
     const ellipsis = style.textOverflow === 'ellipsis';
     const maxLines = Number.isFinite(clamp) && clamp > 0 ? clamp : ellipsis ? 1 : undefined;
@@ -367,6 +400,7 @@ export function collectTextGroups(
         textAlignVertical: verticalAlignmentOf(style),
         autoResize: 'NONE',
         paragraphSpacing: 0,
+        ...(lines ? { lines } : {}),
         ...(maxLines ? { maxLines } : {}),
         ...(ellipsis ? { truncate: true } : {}),
       },

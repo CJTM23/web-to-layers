@@ -130,7 +130,7 @@ class Text extends Node {
     super('TEXT');
     this._characters = '';
     this.fontName = { family: 'Inter', style: 'Regular' };
-    this.fontSize = 12;
+    this._fontSize = 12;
     this.fills = [];
     this.textAlignHorizontal = 'LEFT';
     this.textAlignVertical = 'TOP';
@@ -154,6 +154,22 @@ class Text extends Node {
     }
     this._characters = value;
     this._relayout();
+  }
+
+  get fontSize() {
+    return this._fontSize;
+  }
+
+  set fontSize(value) {
+    this._fontSize = value;
+    this._relayout();
+  }
+
+  /** Como en Figma: el estilo pisa el tamano que tuviera el texto. */
+  async setTextStyleIdAsync(id) {
+    const style = textStylesById.get(id);
+    this.textStyleId = id;
+    if (style) this.fontSize = style.fontSize;
   }
 
   get textAutoResize() {
@@ -225,6 +241,7 @@ class Text extends Node {
 }
 
 const loadedFonts = new Set();
+const textStylesById = new Map();
 const fontKey = (font) => `${font.family}|${font.style}`;
 
 // Con una serif y una monoespaciada, como el catalogo real: sin ellas no se
@@ -332,6 +349,7 @@ export function createFigmaStub({ html = '<html></html>' } = {}) {
     createTextStyle() {
       const style = { id: `S:text${record.textStyles.length + 1}`, name: '' };
       record.textStyles.push(style);
+      textStylesById.set(style.id, style);
       return style;
     },
 

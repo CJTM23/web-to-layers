@@ -176,6 +176,8 @@ export interface TextSpec {
   textAlignVertical: 'TOP' | 'CENTER' | 'BOTTOM';
   autoResize: 'NONE' | 'HEIGHT' | 'WIDTH_AND_HEIGHT';
   paragraphSpacing: number;
+  /** Renglones que ocupaba en pantalla. Las capturas antiguas no lo traen. */
+  lines?: number;
   /** `-webkit-line-clamp` */
   maxLines?: number;
   /** `text-overflow: ellipsis` con una sola linea. */

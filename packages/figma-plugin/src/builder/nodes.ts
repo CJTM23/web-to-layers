@@ -79,6 +79,9 @@ export class NodeBuilder {
     warnings: [],
   };
 
+  /** Textos mas anchos que su caja: estirarlos al contenedor los partiria. */
+  private unwrapped = new Set<string>();
+
   constructor(
     private doc: IRDocument,
     private options: ImportOptions,
@@ -608,7 +611,11 @@ export class NodeBuilder {
     }
 
     const line = lineHeightOf(spec);
-    const browserLines = Math.max(1, Math.round(ir.rect.height / line));
+    const browserLines = spec.lines ?? Math.max(1, Math.round(ir.rect.height / line));
+    if (browserLines <= spec.characters.split('\n').length && !spec.maxLines) {
+      this.keepUnwrapped(text, spec, ir, width, line);
+      return;
+    }
     let widened = false;
     if (Math.max(1, Math.round(text.height / line)) > browserLines) {
       widened = this.fitLines(text, spec, browserLines, width);
@@ -619,6 +626,48 @@ export class NodeBuilder {
     if (!widened && spec.autoResize === 'NONE' && ir.layout.sizingHorizontal !== 'FILL') {
       text.textAutoResize = 'NONE';
       text.resize(width, safe(Math.max(ir.rect.height, text.height)));
+    }
+  }
+
+  /**
+   * Un texto que en el navegador no se partia no se parte aqui.
+   *
+   * La misma letra mide unas decimas mas en Figma, y con la caja justa eso
+   * basta para mandar un trozo al renglon de abajo. Si no cabe, la caja se
+   * ajusta al texto. Solo se encoge cuando la diferencia es grande, que es
+   * cuando ha entrado otra tipografia.
+   */
+  private keepUnwrapped(text: TextNode, spec: TextSpec, ir: IRNode, width: number, line: number): void {
+    text.textAutoResize = 'WIDTH_AND_HEIGHT';
+    const natural = text.width;
+    const boxed = spec.autoResize === 'NONE' && ir.layout.sizingHorizontal !== 'FILL';
+    if (natural <= width) {
+      text.textAutoResize = boxed ? 'NONE' : 'HEIGHT';
+      text.resize(width, boxed ? safe(Math.max(ir.rect.height, text.height)) : text.height);
+      return;
+    }
+
+    this.unwrapped.add(ir.id);
+    if (natural > width * 1.04) {
+      this.report.reflowed++;
+      const factor = [0.97, 0.94, 0.91, 0.88].find((value) => {
+        this.scaleText(text, spec, value);
+        return text.width <= width * 1.04;
+      });
+      if (factor) this.styles.forgetText(text);
+      else this.scaleText(text, spec, 1);
+    }
+    // En una caja mas alta que el texto, su sitio lo decide la alineacion.
+    if (ir.rect.height > text.height + line * 0.25) {
+      const fitted = Math.ceil(text.width) + 1;
+      text.textAutoResize = 'NONE';
+      text.resize(fitted, safe(ir.rect.height));
+    }
+    // Dentro de una instancia el ancho viene mandado por el maestro.
+    if (ir.layout.sizingHorizontal === 'FILL') {
+      trySet(() => {
+        if (text.layoutSizingHorizontal === 'FILL') text.layoutSizingHorizontal = 'FIXED';
+      });
     }
   }
 
@@ -648,7 +697,10 @@ export class NodeBuilder {
     for (const factor of [0.97, 0.94, 0.91, 0.88]) {
       this.scaleText(text, spec, factor);
       trySet(() => text.resize(width, text.height));
-      if (Math.max(1, Math.round(text.height / line)) <= target) return false;
+      if (Math.max(1, Math.round(text.height / line)) <= target) {
+        this.styles.forgetText(text);
+        return false;
+      }
     }
 
     this.scaleText(text, spec, 1);
@@ -812,7 +864,7 @@ export class NodeBuilder {
         layoutSizingHorizontal: 'FIXED' | 'HUG' | 'FILL';
         layoutSizingVertical: 'FIXED' | 'HUG' | 'FILL';
       };
-      if (sizing.sizingHorizontal !== 'FIXED') {
+      if (sizing.sizingHorizontal !== 'FIXED' && !this.unwrapped.has(childIr.id)) {
         trySet(() => {
           resizable.layoutSizingHorizontal = sizing.sizingHorizontal;
         });
@@ -1112,6 +1164,7 @@ function inlineTextFrameOf(ir: IRNode): IRNode | null {
       textAlignVertical: first.textAlignVertical,
       autoResize: 'NONE',
       paragraphSpacing: first.paragraphSpacing,
+      lines: lines.length,
       ...(first.maxLines ? { maxLines: first.maxLines } : {}),
       ...(first.truncate ? { truncate: true } : {}),
     },

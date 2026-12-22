@@ -235,6 +235,8 @@
       this.pending = [];
       /** id de asset -> color con el que hay que repintarlo (mascaras CSS). */
       this.tints = /* @__PURE__ */ new Map();
+      /** id de asset -> filtro CSS de color que le toca. */
+      this.filters = /* @__PURE__ */ new Map();
     }
     nextId(prefix) {
       return `${prefix}_${++this.counter}`;
@@ -251,11 +253,21 @@
         if (asset?.kind === "svg" && asset.svg) asset.svg = tintSvg(asset.svg, color);
       }
       this.tints.clear();
+      for (const [id, filter] of this.filters) {
+        const asset = this.assets[id];
+        try {
+          if (asset?.kind === "svg" && asset.svg) asset.svg = filterSvg(asset.svg, filter);
+          else if (asset) await filterPayload(asset, filter);
+        } catch {
+        }
+      }
+      this.filters.clear();
     }
     /** Registra un SVG inline. Devuelve el id del asset. */
-    addSvg(element, width, height) {
-      const markup = serializeSvg(element, width, height);
-      const key = `svg:${markup.length}:${markup.slice(0, 512)}`;
+    addSvg(element, width, height, filter) {
+      const drawn = serializeSvg(element, width, height);
+      const markup = filter ? filterSvg(drawn, filter) : drawn;
+      const key = `svg:${markup}`;
       const existing = this.byKey.get(key);
       if (existing) return existing;
       const id = this.nextId("svg");
@@ -272,11 +284,12 @@
      * se deja en vectores, que es mucho mas util.
      */
     addImage(url, hints) {
-      const key = `img:${hints?.rasterize ? "raster" : "auto"}:${hints?.tint ?? ""}:${url}`;
+      const key = `img:${hints?.rasterize ? "raster" : "auto"}:${hints?.tint ?? ""}:${hints?.filter ?? ""}:${url}`;
       const existing = this.byKey.get(key);
       if (existing) return existing;
       const id = this.nextId("img");
       if (hints?.tint) this.tints.set(id, hints.tint);
+      if (hints?.filter) this.filters.set(id, hints.filter);
       this.byKey.set(key, id);
       const asset = {
         id,
@@ -511,7 +524,9 @@
     "stroke-linecap",
     "stroke-linejoin",
     "stroke-dasharray",
-    "opacity"
+    "opacity",
+    "stop-color",
+    "stop-opacity"
   ];
   var PAINT_DEFAULTS = {
     fill: "rgb(0, 0, 0)",
@@ -523,29 +538,87 @@
     "stroke-linecap": "butt",
     "stroke-linejoin": "miter",
     "stroke-dasharray": "none",
-    opacity: "1"
+    opacity: "1",
+    "stop-color": "rgb(0, 0, 0)",
+    "stop-opacity": "1"
   };
-  function inlinePaint(source, clone) {
+  var NOT_INHERITED = /* @__PURE__ */ new Set(["opacity", "stop-color", "stop-opacity"]);
+  function inlinePaint(source, clone, detached = false) {
     const originals = [source, ...Array.from(source.querySelectorAll("*"))];
     const copies = [clone, ...Array.from(clone.querySelectorAll("*"))];
     const total = Math.min(originals.length, copies.length);
     for (let i = 0; i < total; i++) {
       const original = originals[i];
       const copy = copies[i];
-      if (!(original instanceof SVGElement)) continue;
+      if (original.namespaceURI !== "http://www.w3.org/2000/svg") continue;
       let computed;
+      let above = null;
       try {
         computed = getComputedStyle(original);
+        if ((i > 0 || detached) && original.parentElement) above = getComputedStyle(original.parentElement);
       } catch {
         continue;
       }
       for (const property of PAINT_PROPS) {
         const value = computed.getPropertyValue(property).trim();
-        if (!value || value === PAINT_DEFAULTS[property]) continue;
-        if (copy.hasAttribute(property)) continue;
-        copy.setAttribute(property, value.replace(/(\d)px\b/g, "$1"));
+        if (!value) continue;
+        const written = copy.getAttribute(property);
+        copy.style?.removeProperty(property);
+        if (written?.includes("url(") && value.includes("url(")) continue;
+        const base = above && !NOT_INHERITED.has(property) ? above.getPropertyValue(property).trim() : PAINT_DEFAULTS[property];
+        if (written === null && value === base) continue;
+        if (detached && (property === "fill" || property === "stroke")) {
+          if (written === "currentColor" || value === computed.color) {
+            copy.setAttribute(property, "currentColor");
+            continue;
+          }
+        }
+        copy.setAttribute(property, value.replace(/(\d)px\b/g, "$1").replace(/url\("([^"]*)"\)/g, "url($1)"));
       }
+      if (copy.getAttribute("style") === "") copy.removeAttribute("style");
     }
+  }
+  var COLOR_FILTERS = /\b(?:brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia)\([^)]*\)/g;
+  function colorFilter(filter) {
+    return filter?.match(COLOR_FILTERS)?.join(" ") || void 0;
+  }
+  function filterSvg(markup, filter) {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (!context) return markup;
+    const seen = /* @__PURE__ */ new Map();
+    const through = (color) => {
+      const known = seen.get(color);
+      if (known) return known;
+      context.filter = "none";
+      context.clearRect(0, 0, 1, 1);
+      context.filter = filter;
+      context.fillStyle = "#000";
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      const result = a === 255 ? `rgb(${r}, ${g}, ${b})` : a ? `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})` : color;
+      seen.set(color, result);
+      return result;
+    };
+    const painted = markup.replace(
+      /\b(stop-color|fill|stroke)(\s*[:=]\s*["']?\s*)(#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|[a-z]+)/gi,
+      (whole, property, middle, color) => /^(none|currentcolor|inherit|transparent|url|var|context)$/i.test(color) ? whole : `${property}${middle}${through(color)}`
+    );
+    return painted.replace(/<svg\b(?![^>]*\sfill=)/i, `<svg fill="${through("#000")}"`);
+  }
+  async function filterPayload(asset, filter) {
+    if (!asset.data || !asset.mime) return;
+    const bitmap = await createImageBitmap(base64ToBlob(asset.data, asset.mime));
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.filter = filter;
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const parsed = parseDataUrl(canvas.toDataURL(asset.mime === "image/jpeg" ? "image/jpeg" : "image/png", 0.92));
+    if (parsed) applyPayload(asset, { mime: parsed.mime, data: parsed.data });
   }
   function inlineUseTargets(clone, source) {
     const resolved = /* @__PURE__ */ new Set();
@@ -567,7 +640,7 @@
           clone.insertBefore(defs, clone.firstChild);
         }
         const copy = target.cloneNode(true);
-        if (target instanceof SVGElement) inlinePaint(target, copy);
+        inlinePaint(target, copy, true);
         defs.appendChild(copy);
         added++;
       }
@@ -578,6 +651,7 @@
     const clone = element.cloneNode(true);
     inlinePaint(element, clone);
     inlineUseTargets(clone, element.ownerDocument ?? document);
+    clone.querySelectorAll("style").forEach((sheet) => sheet.remove());
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     if (!clone.getAttribute("xmlns:xlink") && clone.querySelector("[*|href]")) {
       clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
@@ -1356,7 +1430,81 @@
     if (spread(ends) <= tolerance) return "MAX";
     return null;
   }
+  function misplacement(input, layout) {
+    const horizontal = layout.mode === "HORIZONTAL";
+    const [top, right, bottom, left] = layout.padding.map((value) => Math.max(0, value));
+    const from = horizontal ? { main: left, cross: top } : { main: top, cross: left };
+    const room = horizontal ? { main: input.rect.width - left - right, cross: input.rect.height - top - bottom } : { main: input.rect.height - top - bottom, cross: input.rect.width - left - right };
+    const items = input.children.filter((child) => !child.absolute).map(({ rect }) => {
+      const x = rect.x - input.rect.x;
+      const y = rect.y - input.rect.y;
+      return horizontal ? { main: x, cross: y, length: rect.width, depth: rect.height } : { main: y, cross: x, length: rect.height, depth: rect.width };
+    });
+    const wraps = layout.wrap && horizontal;
+    if (!wraps) items.sort((a, b) => a.main - b.main);
+    const gap = Math.max(0, layout.itemSpacing);
+    const rows = [];
+    let used = 0;
+    for (const item of items) {
+      const row = rows[rows.length - 1];
+      if (!row || wraps && used + gap + item.length > room.main + 0.01) {
+        rows.push([item]);
+        used = item.length;
+      } else {
+        row.push(item);
+        used += gap + item.length;
+      }
+    }
+    const share = { MIN: 0, CENTER: 0.5, MAX: 1, SPACE_BETWEEN: 0, BASELINE: 0 };
+    let worst = 0;
+    let cross = from.cross;
+    for (const row of rows) {
+      const length = row.reduce((sum, item) => sum + item.length, 0);
+      const spread = layout.primaryAxisAlign === "SPACE_BETWEEN" && row.length > 1;
+      const space = spread ? Math.max(0, (room.main - length) / (row.length - 1)) : gap;
+      const depth = rows.length > 1 ? Math.max(...row.map((item) => item.depth)) : room.cross;
+      let main = from.main + (room.main - length - space * (row.length - 1)) * share[layout.primaryAxisAlign];
+      for (const item of row) {
+        worst = Math.max(worst, Math.abs(main - item.main));
+        if (layout.counterAxisAlign !== "BASELINE") {
+          worst = Math.max(worst, Math.abs(cross + (depth - item.depth) * share[layout.counterAxisAlign] - item.cross));
+        }
+        main += item.length + space;
+      }
+      cross += depth + Math.max(0, layout.counterAxisSpacing);
+    }
+    return worst;
+  }
+  function verified(input, layout) {
+    if (layout.mode === "NONE" || layout.stretchText) return layout;
+    const flow = input.children.filter((child) => !child.absolute);
+    if (!flow.length) return layout;
+    const error = misplacement(input, layout);
+    if (error <= input.tolerance) return layout;
+    const measured = measureGap(flow, layout.mode === "HORIZONTAL", input.tolerance, false);
+    const css = paddingWithBorders(input.style);
+    for (const padding of [css, geometricPadding(input.rect, flow.map((child) => child.rect))]) {
+      for (const primaryAxisAlign of ["MIN", "CENTER", "MAX", "SPACE_BETWEEN"]) {
+        if (primaryAxisAlign === "SPACE_BETWEEN" && flow.length < 2) continue;
+        for (const counterAxisAlign of ["MIN", "CENTER", "MAX"]) {
+          const candidate = {
+            ...layout,
+            padding,
+            primaryAxisAlign,
+            counterAxisAlign,
+            itemSpacing: primaryAxisAlign === "SPACE_BETWEEN" ? 0 : measured ?? layout.itemSpacing
+          };
+          if (misplacement(input, candidate) <= input.tolerance) return candidate;
+        }
+      }
+    }
+    if (error <= input.tolerance * 2) return layout;
+    return { ...NO_LAYOUT, reverse: layout.reverse };
+  }
   function resolveLayout(input) {
+    return verified(input, declaredLayout(input));
+  }
+  function declaredLayout(input) {
     const display = input.style.display;
     const flow = input.children.filter((c) => !c.absolute);
     if (display === "flex" || display === "inline-flex") {
@@ -1815,9 +1963,35 @@
       return null;
     }
   }
+  function countLines(nodes) {
+    const boxes = [];
+    const visit = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (!/\S/.test(node.data)) return;
+        const range = (node.ownerDocument ?? document).createRange();
+        range.selectNodeContents(node);
+        boxes.push(...Array.from(range.getClientRects()).filter((box) => box.width > 0 && box.height > 0));
+        return;
+      }
+      node.childNodes.forEach(visit);
+    };
+    nodes.forEach(visit);
+    boxes.sort((a, b) => a.top + a.height / 2 - (b.top + b.height / 2));
+    let lines = 0;
+    let middle = -Infinity;
+    for (const box of boxes) {
+      const center = box.top + box.height / 2;
+      if (center - middle > box.height / 2) {
+        lines++;
+        middle = center;
+      }
+    }
+    return lines;
+  }
   function alignmentOf(style) {
     switch (style.textAlign) {
       case "center":
+      case "-webkit-center":
         return "CENTER";
       case "right":
         return "RIGHT";
@@ -1852,6 +2026,7 @@
       if (!rect || rect.width < 0.5 || rect.height < 0.5) return;
       const segments = current.segments.map((s) => ({ ...s, end: Math.min(s.end, characters.length) })).filter((s) => s.end > s.start);
       if (!segments.length) return;
+      const lines = countLines(current.nodes);
       const clamp = parseInt(style.webkitLineClamp || "", 10);
       const ellipsis = style.textOverflow === "ellipsis";
       const maxLines = Number.isFinite(clamp) && clamp > 0 ? clamp : ellipsis ? 1 : void 0;
@@ -1865,6 +2040,7 @@
           textAlignVertical: verticalAlignmentOf(style),
           autoResize: "NONE",
           paragraphSpacing: 0,
+          ...lines ? { lines } : {},
           ...maxLines ? { maxLines } : {},
           ...ellipsis ? { truncate: true } : {}
         }
@@ -2128,7 +2304,8 @@
     const assetId = state.assets.addImage(src, {
       width: element.naturalWidth,
       height: element.naturalHeight,
-      element
+      element,
+      filter: colorFilter(style.filter)
     });
     state.stats.images++;
     const base = buildStyle(element, style, rect, state);
@@ -2411,13 +2588,23 @@
     const overflow = `${style.overflow} ${style.overflowX} ${style.overflowY}`;
     return style.position === "absolute" && px(style.width) <= 1 && px(style.height) <= 1 && /\b(hidden|clip)\b/.test(overflow);
   }
+  function isCollapsed(element, style) {
+    const html = element;
+    const flat = html.clientHeight < 1 && style.overflowY !== "visible" || html.clientWidth < 1 && style.overflowX !== "visible";
+    if (!flat || !element.childNodes.length || style.display === "inline" || style.display === "contents") return false;
+    if (element === document.body || element === document.documentElement) return false;
+    return !Array.from(element.querySelectorAll("*")).some((child) => {
+      const { position } = getComputedStyle(child);
+      return position === "fixed" || position === "absolute" && style.position === "static";
+    });
+  }
   function buildNode(element, ctx, state) {
     if (shouldSkip(element, state)) {
       state.stats.skipped++;
       return null;
     }
     const style = getComputedStyle(element);
-    if (style.display === "none" || style["contentVisibility"] === "hidden" || isVisuallyClipped(style)) {
+    if (style.display === "none" || style["contentVisibility"] === "hidden" || isVisuallyClipped(style) || isCollapsed(element, style)) {
       state.stats.skipped++;
       return null;
     }
@@ -2463,7 +2650,7 @@
       if (node2) return finish(node2, element, style, rect, ctx, state);
     }
     if (tag === "svg" && element.namespaceURI === "http://www.w3.org/2000/svg") {
-      const assetId = state.assets.addSvg(element, width, height);
+      const assetId = state.assets.addSvg(element, width, height, colorFilter(style.filter));
       state.stats.images++;
       return finish(
         {

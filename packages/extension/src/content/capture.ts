@@ -26,7 +26,7 @@ import {
   type StyleSpec,
   type TextSpec,
 } from '@h2f/ir';
-import { AssetCollector } from './assets';
+import { AssetCollector, colorFilter } from './assets';
 import {
   dashPatternFor,
   disposeProbe,
@@ -295,6 +295,7 @@ function buildImageNode(
     width: element.naturalWidth,
     height: element.naturalHeight,
     element,
+    filter: colorFilter(style.filter),
   });
   state.stats.images++;
   const base = buildStyle(element, style, rect, state);
@@ -710,6 +711,25 @@ function isVisuallyClipped(style: CSSStyleDeclaration): boolean {
   );
 }
 
+/**
+ * Un panel plegado: sin alto (o sin ancho) y recortando. El navegador no pinta
+ * nada de lo que lleva dentro, pero todo sigue ahi y medido, asi que un
+ * acordeon cerrado llegaba con sus respuestas encima de las preguntas.
+ */
+function isCollapsed(element: Element, style: CSSStyleDeclaration): boolean {
+  const html = element as HTMLElement;
+  const flat =
+    (html.clientHeight < 1 && style.overflowY !== 'visible') ||
+    (html.clientWidth < 1 && style.overflowX !== 'visible');
+  if (!flat || !element.childNodes.length || style.display === 'inline' || style.display === 'contents') return false;
+  if (element === document.body || element === document.documentElement) return false;
+  // Lo posicionado se escapa del recorte si quien recorta no es su referencia.
+  return !Array.from(element.querySelectorAll('*')).some((child) => {
+    const { position } = getComputedStyle(child);
+    return position === 'fixed' || (position === 'absolute' && style.position === 'static');
+  });
+}
+
 function buildNode(element: Element, ctx: WalkContext, state: CaptureState): IRNode | null {
   if (shouldSkip(element, state)) {
     state.stats.skipped++;
@@ -720,7 +740,8 @@ function buildNode(element: Element, ctx: WalkContext, state: CaptureState): IRN
   if (
     style.display === 'none' ||
     (style as unknown as Record<string, string>)['contentVisibility'] === 'hidden' ||
-    isVisuallyClipped(style)
+    isVisuallyClipped(style) ||
+    isCollapsed(element, style)
   ) {
     state.stats.skipped++;
     return null;
@@ -785,7 +806,7 @@ function buildNode(element: Element, ctx: WalkContext, state: CaptureState): IRN
   // `instanceof` no cruza documentos: dentro de un iframe, SVGElement es otra
   // clase. El espacio de nombres si es fiable en cualquier documento.
   if (tag === 'svg' && element.namespaceURI === 'http://www.w3.org/2000/svg') {
-    const assetId = state.assets.addSvg(element as unknown as SVGElement, width, height);
+    const assetId = state.assets.addSvg(element as unknown as SVGElement, width, height, colorFilter(style.filter));
     state.stats.images++;
     return finish(
       {
