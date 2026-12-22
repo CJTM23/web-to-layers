@@ -49,21 +49,52 @@ async function importPage(children, options = {}) {
 // Lo que mide el doble: 0,55 del cuerpo por letra.
 const natural = (text) => text.length * 20 * 0.55;
 
-test('un enlace de una linea no se parte aunque su caja sea alta o le falten decimas', async () => {
+const hugs = (node) => {
+  assert.equal(node.textAutoResize, 'WIDTH_AND_HEIGHT', node.characters);
+  assert.notEqual(node.layoutSizingHorizontal, 'FILL', node.characters);
+};
+
+test('un enlace de una linea se ajusta y sigue centrado en su caja alta', async () => {
   const names = ['Personas', 'Empresas', 'Recursos'];
   const texts = await importPage(names.map((name, i) => label(name, box(i * 150, 0, natural(name) - 1, 90), { lines: 1 })), { createStyles: true, styleMinUses: 2 });
   for (const name of names) {
-    const node = texts.get(name);
-    assert.ok(node.width >= natural(name), `${name}: ${node.width}`);
-    assert.equal(node.height, 90, 'conserva la caja para seguir centrado en vertical');
+    hugs(texts.get(name));
+    assert.equal(texts.get(name).y, 31);
   }
 });
 
-test('estirado al contenedor tampoco se parte', async () => {
-  const child = label('Ingresar', box(40, 12, natural('Ingresar') - 1, 28), { lines: 1, autoResize: 'HEIGHT' }, { sizingHorizontal: 'FILL' });
-  const node = (await importPage([frame(box(0, 0, 167, 52), [child], { mode: 'VERTICAL', padding: [12, 40, 12, 40] })])).get('Ingresar');
-  assert.notEqual(node.layoutSizingHorizontal, 'FILL');
-  assert.ok(node.width >= natural('Ingresar'));
+test('un texto estirado al limite se ajusta, tambien en una captura antigua', async () => {
+  for (const lines of [1, undefined]) {
+    const child = label('Inicio', box(4, 0, natural('Inicio'), 28), { lines, autoResize: 'HEIGHT' }, { sizingHorizontal: 'FILL' });
+    hugs((await importPage([frame(box(0, 0, natural('Inicio') + 8, 28), [child], { mode: 'VERTICAL', padding: [0, 4, 0, 4] })])).get('Inicio'));
+  }
+});
+
+test('al ajustarse, un texto centrado sigue centrado', async () => {
+  const child = label('Hola', box(0, 0, 400, 28), { lines: 1, textAlignHorizontal: 'CENTER' }, { sizingHorizontal: 'FILL' });
+  const node = (await importPage([frame(box(0, 0, 400, 28), [child], { mode: 'VERTICAL' })])).get('Hola');
+  hugs(node);
+  assert.equal(node.parent.counterAxisAlignItems, 'CENTER');
+});
+
+test('un texto que empuja a su vecino conserva el hueco', async () => {
+  const child = label('Hola', box(0, 0, 300, 28), { lines: 1 }, { sizingHorizontal: 'FILL' });
+  const icon = frame(box(300, 0, 28, 28), []);
+  const node = (await importPage([frame(box(0, 0, 328, 28), [child, icon], { mode: 'HORIZONTAL' })])).get('Hola');
+  assert.equal(node.width, 300);
+  assert.equal(node.layoutSizingHorizontal, 'FILL');
+});
+
+test('un parrafo conserva su ancho y ajusta el alto', async () => {
+  const words = 'uno dos tres cuatro cinco seis';
+  const node = (await importPage([label(words, box(0, 0, 200, 56), { lines: 2 })])).get(words);
+  assert.deepEqual([node.width, node.textAutoResize], [200, 'HEIGHT']);
+});
+
+test('en una repeticion con un texto mas largo tampoco se parte', async () => {
+  const card = (name, y) => frame(box(0, y, 200, 28), [label(name, box(0, y, 200, 28), { lines: 1 }, { sizingHorizontal: 'FILL' })], { mode: 'VERTICAL' });
+  const texts = await importPage([card('Uno', 0), card('Una mucho mas', 40)], { componentMinNodes: 2, componentMinRepeats: 2 });
+  hugs(texts.get('Una mucho mas'));
 });
 
 test('el estilo de texto no deshace un texto encogido', async () => {
@@ -87,4 +118,18 @@ test('el auto-layout no mueve lo que el CSS habia colocado con margenes', async 
   assert.equal(solve({ justifyContent: 'space-around' }, [box(400, 0, 200, 200)]).primaryAxisAlign, 'CENTER', 'space-around con uno solo');
   const plain = solve({ columnGap: '20px' }, [box(0, 0, 100, 200), box(120, 0, 100, 200)]);
   assert.deepEqual([plain.mode, plain.itemSpacing, plain.primaryAxisAlign], ['HORIZONTAL', 20, 'MIN']);
+});
+
+test('los enlaces del texto se pueden dejar fuera, y cada repeticion lleva el suyo', async () => {
+  const link = (url, y) => {
+    const node = label('Ver mas', box(0, y, 200, 28), { lines: 1 });
+    node.text.segments[0].link = url;
+    return node;
+  };
+  const cards = () => [0, 40].map((y) => frame(box(0, y, 200, 28), [link(`https://example.com/${y}`, y)], { mode: 'VERTICAL' }));
+  const options = { componentMinNodes: 2, componentMinRepeats: 2 };
+  const last = (node) => node.hyperlinks.at(-1)?.value.value;
+  assert.equal(last((await importPage(cards(), options)).get('Ver mas')), 'https://example.com/40');
+  assert.equal(last((await importPage([link('https://example.com/a', 0)], { importLinks: false })).get('Ver mas')), undefined);
+  assert.equal(last((await importPage([link('https://example.com/a', 0)])).get('Ver mas')), 'https://example.com/a');
 });

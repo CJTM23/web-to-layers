@@ -46,6 +46,7 @@ const els = {
   components: $<HTMLInputElement>('opt-components'),
   styles: $<HTMLInputElement>('opt-styles'),
   images: $<HTMLInputElement>('opt-images'),
+  links: $<HTMLInputElement>('opt-links'),
   repeats: $<HTMLInputElement>('opt-repeats'),
   uses: $<HTMLInputElement>('opt-uses'),
   font: $<HTMLInputElement>('opt-font'),
@@ -237,6 +238,7 @@ function readOptions(): Partial<ImportOptions> {
     createComponents: els.components.checked,
     createStyles: els.styles.checked,
     importImages: els.images.checked,
+    importLinks: els.links.checked,
     componentMinRepeats: Math.max(2, Number(els.repeats.value) || 2),
     styleMinUses: Math.max(2, Number(els.uses.value) || 3),
     fallbackFont: els.font.value.trim() || 'Inter',
@@ -249,6 +251,7 @@ function applyOptions(options: Partial<ImportOptions>): void {
   els.components.checked = options.createComponents ?? true;
   els.styles.checked = options.createStyles ?? true;
   els.images.checked = options.importImages ?? true;
+  els.links.checked = options.importLinks ?? true;
   els.repeats.value = String(options.componentMinRepeats ?? 2);
   els.uses.value = String(options.styleMinUses ?? 3);
   els.font.value = options.fallbackFont ?? 'Inter';

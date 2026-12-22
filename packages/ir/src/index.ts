@@ -391,6 +391,8 @@ export interface ImportOptions {
   useAutoLayout: boolean;
   /** Importar imagenes incrustadas. */
   importImages: boolean;
+  /** Conservar los enlaces de la pagina como hipervinculos del texto. */
+  importLinks: boolean;
   /** Fuente de reemplazo cuando la familia original no existe en Figma. */
   fallbackFont: string;
   /** Prefijo para nombrar las capas. */
@@ -406,6 +408,7 @@ export const DEFAULT_IMPORT_OPTIONS: ImportOptions = {
   styleMinUses: 3,
   useAutoLayout: true,
   importImages: true,
+  importLinks: true,
   fallbackFont: 'Inter',
   namePrefix: '',
 };
