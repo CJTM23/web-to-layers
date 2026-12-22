@@ -6,7 +6,7 @@
   "homepage": "https://webtolayers.com/",
   "repository": "https://github.com/cjtm23/web-to-layers",
   "license": "GPL-3.0-or-later",
-  "keywords": ["figma", "html", "design", "auto-layout", "web-capture"],
+  "keywords": ["html-to-figma", "web-to-figma", "figma", "html", "design", "auto-layout", "web-capture"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Web to Layers",

@@ -1,15 +1,28 @@
-# Web to Layers
+# Web to Layers: de HTML a Figma en capas editables
 
-**[webtolayers.com](https://webtolayers.com/)** · *[Read this in English](README.md)*
+![Web to Layers convierte una página web en rellenos, componentes, texto y vectores de Figma](store/social-preview-1280x640.png)
 
-Extensión de Chrome + plugin de Figma para convertir cualquier página web ya
-renderizada en un **diseño editable**: frames con auto-layout, texto con sus
-tramos de formato, degradados, sombras, componentes con instancias y estilos
-locales.
+[Sitio web](https://webtolayers.com/) | [Descargar](https://github.com/CJTM23/web-to-layers/releases/latest) | [Códigos de error](docs/error-codes.md) | [English](README.md)
 
-No es una captura de pantalla ni un volcado de rectángulos: se lee el DOM tal
-como el navegador lo está pintando y se traduce a las primitivas nativas de
-Figma.
+Web to Layers es una extensión de Chrome y un plugin de Figma, gratis y de código
+abierto, que convierten cualquier página web en capas editables de Figma. La
+extensión lee la página tal como la pintó el navegador. El plugin la reconstruye
+con auto layout, texto editable, componentes, vectores y estilos locales.
+
+- **Importa un sitio web a Figma** desde cualquier página que puedas abrir en
+  Chrome, incluidas las que piden iniciar sesión.
+- **Convierte un archivo HTML local**, o una página que escribió Claude o
+  ChatGPT.
+- **Captura varios anchos a la vez**, en claro y en oscuro.
+- **Pídele la captura a Claude Code o a Codex** con la
+  [skill de Web to Layers](plugins/web-to-layers/README.md).
+- **Tu página se queda en tu computadora.** No hay cuenta, analítica ni servidor.
+
+| Captura en Chrome | Importa en Figma |
+|---|---|
+| ![La extensión de Chrome Web to Layers después de capturar una página](store/store-screenshot-1-chrome.png) | ![La página capturada como capas editables con auto layout en Figma](store/store-screenshot-2-figma.png) |
+
+## Cómo funciona
 
 ```
    Chrome                                            Figma
@@ -28,16 +41,22 @@ quisiera.
 
 ## Instalación
 
-**Plugin de Figma** — instala *Web to Layers* desde la Figma Community.
+Descarga los dos zips de la [última versión](https://github.com/CJTM23/web-to-layers/releases/latest) y descomprímelos. Las versiones
+de la Chrome Web Store y de Figma Community están en camino.
 
-**Extensión de Chrome** — instala *Web to Layers* desde la Chrome Web Store.
+**Extensión de Chrome.** Abre `chrome://extensions`, activa *Modo de
+desarrollador*, elige *Cargar descomprimida* y selecciona la carpeta
+`web-to-layers-chrome`.
 
-<sub>Las dos están pendientes de revisión. Mientras tanto, mira [desde el código](#desde-el-código).</sub>
+**Plugin de Figma.** En la app de escritorio, ve a *Plugins → Development →
+Import plugin from manifest…* y elige `manifest.json` dentro de la carpeta
+`web-to-layers-figma`.
 
-Instalar cualquiera de las dos es todo lo que hace un usuario normal: las
-versiones de tienda van ya compiladas. Todo lo que hay debajo sobre `npm` es
-para trabajar en el código, o para usar Web to Layers antes de que las tiendas lo
-aprueben.
+**Claude Code.** Ejecuta esto una vez y luego pide una página en Figma:
+
+```
+/plugin install web-to-layers --marketplace cjtm23/web-to-layers
+```
 
 ### Sin instalar la extensión
 
@@ -62,7 +81,7 @@ listadas en los avisos.
 También puedes arrastrar `examples/demo-capture.h2f.json` a la ventana del
 plugin: es una captura real de `examples/demo.html`.
 
-[releases]: https://github.com/cjtm23/web-to-layers/releases
+[releases]: https://github.com/CJTM23/web-to-layers/releases/latest
 
 ### Desde el código
 
@@ -89,7 +108,7 @@ plugin from manifest…* → elige el **archivo**
 ## Uso
 
 1. Abre la página que quieras capturar y pulsa el icono de la extensión.
-2. **Capturar página** (todo el documento) o **Elegir elemento** (resalta al
+2. **Capture page** (todo el documento) o **Pick element** (resalta al
    pasar el cursor; `↑`/`↓` suben o bajan por el árbol antes de confirmar). Las
    dos entran en los `<iframe>`, incluidos los de otro origen: el selector corre
    en cada marco, así que puedes agarrar un elemento que viva dentro de un
@@ -99,8 +118,8 @@ plugin from manifest…* → elige el **archivo**
    que se rendericen las imágenes y secciones que solo aparecen al desplazarse,
    **congela las animaciones** para no pillar un elemento a medio desvanecerse,
    espera a que imágenes y tipografías estén listas, y vuelve a dejar el scroll
-   donde estaba. Ambas cosas se desactivan en *Opciones*.
-3. En **Viewports & themes** puedes añadir anchos — 1440, 768, 480 o el tuyo —
+   donde estaba. Ambas cosas se desactivan en *Capture options*.
+3. En **Widths and themes** puedes añadir anchos — 1440, 768, 480 o el tuyo —
    y pedir **Light** y **Dark**. Cada combinación es una pasada aparte, y llegan
    como una rejilla: una columna por ancho y una fila por tema.
 
@@ -116,10 +135,10 @@ plugin from manifest…* → elige el **archivo**
    para decírtelo. Si usaste el selector, el popup se cerró al hacer clic en la
    página: Chrome lo reabre en cuanto la captura termina.
 
-   Para una página entera, mejor **Guardar archivo** y arrastrar el
+   Para una página entera, mejor **Save as a file** y arrastrar el
    `.h2f.json` a la ventana del plugin: una captura con imágenes incrustadas
    ocupa varios megas, y un textarea de ese tamaño se arrastra.
-5. En Figma, pégala en el plugin, revisa las opciones y pulsa **Importar**.
+5. En Figma, pégala en el plugin, revisa las opciones y pulsa **Import**.
 
 `Alt+Shift+F` captura la página y `Alt+Shift+D` abre el selector, las dos sin
 abrir el popup. Se pueden cambiar en `chrome://extensions/shortcuts`; el popup

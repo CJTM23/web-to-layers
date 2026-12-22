@@ -1,13 +1,28 @@
-# Web to Layers
+# Web to Layers: HTML to Figma as editable layers
 
-**[webtolayers.com](https://webtolayers.com/)** · *[Léeme en español](README.es.md)*
+![Web to Layers turns a web page into Figma fills, components, text and vector layers](store/social-preview-1280x640.png)
 
-A Chrome extension and a Figma plugin that turn an already-rendered web page
-into an **editable design**: frames with auto layout, text with its formatting
-ranges, gradients, shadows, components with instances, and local styles.
+[Website](https://webtolayers.com/) | [Download](https://github.com/CJTM23/web-to-layers/releases/latest) | [HTML to Figma guide](https://webtolayers.com/html-to-figma/) | [Error codes](docs/error-codes.md) | [Español](README.es.md)
 
-Not a screenshot, and not a pile of rectangles: the DOM is read exactly as the
-browser is painting it and translated into native Figma primitives.
+Web to Layers is a free, open source Chrome extension and Figma plugin that
+convert any web page into editable Figma layers. The extension reads the page as
+the browser painted it. The plugin rebuilds it with auto layout, live text,
+components, vectors and local styles.
+
+- **Import a website into Figma** from any page you can open in Chrome,
+  including pages behind your sign-in.
+- **Convert a local HTML file**, or a page that Claude or ChatGPT wrote.
+- **Capture several breakpoints at once**, in light and in dark.
+- **Ask Claude Code or Codex for the capture** with the
+  [Web to Layers skill](plugins/web-to-layers/README.md).
+- **Keep the page on your computer.** There is no account, no analytics and no
+  server.
+
+| Capture in Chrome | Import in Figma |
+|---|---|
+| ![The Web to Layers Chrome extension after capturing a web page](store/store-screenshot-1-chrome.png) | ![The captured web page as editable layers with auto layout in Figma](store/store-screenshot-2-figma.png) |
+
+## How it works
 
 ```
    Chrome                                            Figma
@@ -17,24 +32,29 @@ browser is painting it and translated into native Figma primitives.
 └────────────┘                              └────────────────┘
 ```
 
-Everything happens on your machine, and the handoff between the two halves is
-yours to make: you copy the capture, or you save it and drag the file across.
-There is no server anywhere in the loop — the plugin declares no network access
-at all and could not phone home if it wanted to.
+Everything happens on your machine. You carry the capture from Chrome to Figma
+yourself, by clipboard or as a file, and the plugin declares no network access
+at all.
 
 ---
 
 ## Install
 
-**Figma plugin** — install *Web to Layers* from the Figma Community.
+Download both zips from the [latest release](https://github.com/CJTM23/web-to-layers/releases/latest) and unzip them. The Chrome Web
+Store and Figma Community versions are on their way.
 
-**Chrome extension** — install *Web to Layers* from the Chrome Web Store.
+**Chrome extension.** Open `chrome://extensions`, turn on *Developer mode*,
+choose *Load unpacked* and pick the `web-to-layers-chrome` folder.
 
-<sub>Both are pending review. Until then, see [from source](#from-source) below.</sub>
+**Figma plugin.** In the Figma desktop app, go to *Plugins → Development →
+Import plugin from manifest…* and pick `manifest.json` inside the
+`web-to-layers-figma` folder.
 
-Installing either of those is all an ordinary user ever does — the store versions
-ship already built. Everything below about `npm` is for working on the code, or
-for using Web to Layers before the stores approve it.
+**Claude Code.** Run this once, then ask for a page in Figma:
+
+```
+/plugin install web-to-layers --marketplace cjtm23/web-to-layers
+```
 
 ### Without installing the extension
 
@@ -59,7 +79,7 @@ listed in the warnings either way.
 You can also just drag `examples/demo-capture.h2f.json` onto the plugin window —
 it is a real capture of `examples/demo.html`.
 
-[releases]: https://github.com/cjtm23/web-to-layers/releases
+[releases]: https://github.com/CJTM23/web-to-layers/releases/latest
 
 ### From source
 
@@ -94,8 +114,8 @@ from manifest…* → pick the **file** `packages/figma-plugin/manifest.json`.
    lazy images and scroll-triggered sections actually render, **freezes
    animations** so nothing is caught mid-fade, waits for images and fonts to be
    ready, and puts your scroll position back. Both can be turned off in
-   *Options*.
-3. Under **Viewports & themes** you can add widths — 1440, 768, 480, or your
+   *Capture options*.
+3. Under **Widths and themes** you can add widths — 1440, 768, 480, or your
    own — and ask for **Light** and **Dark**. Each combination is a separate
    pass, and they arrive as one grid: a column per width, a row per theme.
 
@@ -121,7 +141,7 @@ without opening the popup. You can rebind them in
 
 ---
 
-## What survives the trip
+## What HTML and CSS become in Figma
 
 | | |
 |---|---|
@@ -150,7 +170,7 @@ over the created layers, so that what lives inside a component counts too.
 
 ---
 
-## Where the limits are
+## Known limits
 
 Things that **don't** translate well, and why:
 
@@ -180,6 +200,39 @@ Things that **don't** translate well, and why:
   limit if you need more, bearing in mind that a feed never ends.
 - A capturer built on `getComputedStyle` sees **one state**: the one on screen.
   Hovers, closed menus and hidden tabs don't show up.
+
+---
+
+## Common questions
+
+### How do I convert HTML to Figma?
+
+Open the page in Chrome, click Web to Layers and choose **Capture page**. Then
+run the plugin in Figma, paste the capture and press **Import**.
+
+### Can I import a website into Figma if it needs a sign-in?
+
+Yes. The extension runs in your own Chrome, so it captures the page as you see
+it. The Claude skill uses a clean browser and cannot see those pages.
+
+### Can I convert a local HTML file to Figma?
+
+Yes. Turn on *Allow access to file URLs* in the extension details, open the file
+in Chrome and capture it.
+
+### Does it keep auto layout?
+
+Yes. Flexbox carries over with its direction, gap, padding, alignment and wrap.
+Other blocks, CSS Grid included, get auto layout worked out from their
+positions.
+
+### Is it free?
+
+Yes. It is open source under the GPL 3.0, with no paid plan and no account.
+
+### Does it turn Figma designs into code?
+
+No. It goes one way, from the web into Figma.
 
 ---
 
