@@ -151,6 +151,14 @@ test('la skill no apaga el sandbox por su cuenta', async () => {
   assert.match(script, /let sandbox = true;/);
 });
 
+test('la pagina capturada no llega a la captura de la skill', async () => {
+  const script = await readFile(resolve(root, 'plugins/web-to-layers/skills/web-to-layers/scripts/capture.mjs'), 'utf8');
+  assert.match(script, /Page\.createIsolatedWorld/);
+  assert.match(script, /executionContextName: WORLD/);
+  // Las dos cosas correrian en el mundo de la pagina.
+  assert.doesNotMatch(script, /exposeFunction|exposeBinding|page\.evaluate\(/);
+});
+
 test('la skill lleva la misma mascara que la extension', async () => {
   const bundle = await readFile(resolve(root, 'plugins/web-to-layers/skills/web-to-layers/scripts/page-capture.js'), 'utf8');
   for (const name of ['isSecretField', 'redactFrames']) assert.match(bundle, new RegExp(`function ${name}\\(`));

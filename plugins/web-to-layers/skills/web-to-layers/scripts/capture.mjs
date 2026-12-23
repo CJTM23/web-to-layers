@@ -82,9 +82,8 @@ for (const launch of [{}, { channel: 'chrome' }, { channel: 'chromium' }]) {
   }
 }
 if (!browser && blocked) {
-  fail('Chromium is installed, but the macOS sandbox around this agent stopped it at start-up. '
-    + 'Run this same command again outside the agent sandbox, with the approval of the person. '
-    + 'Reinstalling Chromium or adding --no-sandbox does not help.');
+  fail('Chromium is installed, but it cannot start inside the macOS sandbox that this agent runs in. '
+    + 'Reinstalling it or adding --no-sandbox does not help. The Web to Layers extension can capture the page from Chrome instead.');
 }
 if (!browser && noSandbox) {
   fail('Chromium cannot start its sandbox here, which is usual as root or inside a container. '
@@ -96,6 +95,52 @@ if (!browser) fail('no Chromium found. Run: npx playwright install chromium');
 /** Text the page chose, cut down to what a name needs: the summary is read by an agent. */
 const plain = (value) => String(value ?? '').replace(/[^\p{L}\p{N} _-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 const number = (value) => Math.round(Number(value) || 0);
+
+const WORLD = 'web-to-layers';
+
+/**
+ * Runs the capture in an isolated world, as Chrome does with extensions: it
+ * shares the DOM with the page and nothing else, so the page's own scripts
+ * cannot see it, change it or ask it for anything.
+ *
+ * Cross-origin images still need a download outside the page. In the extension
+ * its service worker does it; here Node does, over a binding that only exists
+ * in this world. fetch-asset.mjs checks every request all the same, because the
+ * page decides which addresses its images have.
+ */
+async function openIsolatedWorld(context, page) {
+  const cdp = await context.newCDPSession(page);
+  const { userAgent } = await cdp.send('Browser.getVersion');
+  await cdp.send('Runtime.enable');
+  await cdp.send('Runtime.addBinding', { name: '__w2lSend', executionContextName: WORLD });
+  const { frameTree } = await cdp.send('Page.getFrameTree');
+  const { executionContextId: contextId } = await cdp.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: WORLD });
+
+  const run = async (expression) => {
+    const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', { expression, contextId, awaitPromise: true, returnByValue: true });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+
+  cdp.on('Runtime.bindingCalled', async ({ name, payload, executionContextId }) => {
+    if (name !== '__w2lSend' || executionContextId !== contextId) return;
+    const { id, message } = JSON.parse(payload);
+    const answer = message?.type === 'h2f:fetch-asset'
+      ? await fetchAsset(message, { allowed, userAgent: userAgent.replace('HeadlessChrome', 'Chrome') })
+      : { ok: false, error: 'unknown request' };
+    await run(`__w2lAnswer(${Number(id)}, ${JSON.stringify(answer)})`).catch(() => {});
+  });
+  await run(`(() => {
+    const waiting = new Map();
+    let last = 0;
+    globalThis.__w2lAnswer = (id, answer) => { waiting.get(id)?.(answer); waiting.delete(id); };
+    globalThis.chrome = { runtime: { sendMessage: (message) => new Promise((done) => {
+      waiting.set(++last, done);
+      __w2lSend(JSON.stringify({ id: last, message }));
+    }) } };
+  })()`);
+  return { run };
+}
 
 const script = await readFile(join(here, 'page-capture.js'), 'utf8');
 const allowed = await allowedPrivateHosts(url);
@@ -109,24 +154,15 @@ try {
         bypassCSP: true,
       });
       const page = await context.newPage();
-      // Cross-origin images: the extension's service worker fetches them in Chrome; here Node does.
-      // Any script on the page can call this, so fetch-asset.mjs treats every request as hostile.
-      const userAgent = await page.evaluate(() => navigator.userAgent);
-      await page.exposeFunction('__w2lFetchAsset', async (message) => (
-        message?.type === 'h2f:fetch-asset' ? fetchAsset(message, { allowed, userAgent }) : { ok: false, error: 'unknown request' }
-      ));
       const response = await page.goto(url, { waitUntil: 'load', timeout: 60000 });
       if (response && response.status() >= 400) fail(`${url} answered HTTP ${response.status()}`);
       await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
       if (options.wait) await page.waitForTimeout(Number(options.wait) || 0);
-      await page.evaluate(() => {
-        window.chrome = { ...(window.chrome ?? {}), runtime: { sendMessage: (m) => window.__w2lFetchAsset(m) } };
-      });
-      await page.evaluate(`${script}\n;0`);
+      const world = await openIsolatedWorld(context, page);
+      await world.run(`${script}\n;0`);
       if (options.selector && !(await page.$(options.selector))) fail(`nothing matches ${options.selector}`);
-      const doc = await page.evaluate(
-        ({ selector, ignore }) => window.__W2L__(selector, { ignoreSelectors: ignore }),
-        { selector: options.selector ?? null, ignore: list(options.ignore) },
+      const doc = await world.run(
+        `__W2L__(${JSON.stringify(options.selector ?? null)}, ${JSON.stringify({ ignoreSelectors: list(options.ignore) })})`,
       );
       if (options.screenshot && !captures.length) {
         const shot = options.selector ? page.locator(options.selector).first() : page;

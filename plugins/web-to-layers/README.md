@@ -20,12 +20,12 @@ The plugin adds one skill. It opens a page or a local HTML file in a headless br
 ## What you need
 
 - Node 18 or later, and Playwright with Chromium. If Playwright is missing, the skill tells you before installing it.
-- On macOS, an agent that runs commands in a sandbox, such as Codex, cannot start Chrome inside it. Approve the capture command when the agent asks to run it outside the sandbox.
+- On macOS, an agent that runs commands in a sandbox, such as Codex, cannot start Chrome inside it. The skill says so and suggests the Web to Layers extension instead.
 - To get the Figma file directly, the official Figma connector. To import by hand, the Web to Layers plugin for Figma. Install steps are in the [main repository](https://github.com/cjtm23/web-to-layers).
 
 ## What it runs, and what it connects to
 
-- `scripts/capture.mjs` starts a local headless Chromium, loads the page you name and downloads the images that page uses.
+- `scripts/capture.mjs` starts a local headless Chromium, loads the page you name and downloads the images that page uses. The capture runs in an isolated world, so the scripts of the page cannot reach it.
 - It writes the capture file, and a PNG preview if asked, where you tell it to.
 - When you ask for the page in Figma and the Figma connector is on, it uploads the capture to a file in your own Figma account. Otherwise the capture stays where you asked for it.
 - It has no account, no analytics and no server of its own.
