@@ -5,3 +5,6 @@ dist/
 *.log
 captures/
 release/
+
+# Copias que deja macOS
+* 2.*

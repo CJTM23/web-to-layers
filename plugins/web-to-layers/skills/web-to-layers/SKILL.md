@@ -74,7 +74,7 @@ If they do not have the plugin, point them to https://github.com/cjtm23/web-to-l
 ## When the script is not the right route
 
 - **The page is behind a sign-in.** The script opens a clean browser with no accounts. Ask the person to open the page in their own Chrome and capture it with the Web to Layers extension. Do not ask for their password or cookies.
-- **There is no shell or no internet here.** In the Claude app, internet access is a setting for code execution that the person or their organization controls. Otherwise suggest the extension for live pages. For HTML that you wrote, give them the file to open in Chrome and capture.
+- **There is no shell or no internet here.** In some chat apps, internet access is a setting for code execution that the person or their organization controls. Otherwise suggest the extension for live pages. For HTML that you wrote, give them the file to open in Chrome and capture.
 - **The page belongs to someone else.** Capturing for reference or study is ordinary. Mention once that the logos, images and copy still belong to their owner if the plan is to ship them.
 
 ## Writing HTML that is headed for Figma
